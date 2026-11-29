@@ -5,8 +5,3 @@ In order to assess whether moves are legal, it is necessary to do integer calcul
 
 
 Another challenge that occurred is whether to save setup for as long as the game is running or only for the next turn. We decided it is more reasonable to make it so that the setup is saved for every round. In order to achieve this, there needs to be a dedicated grid that saves the preset. It is also convenient to have a const grid that saves the default chess grid. Thus, for the sake of a clean design, we have a constant originGrid that stores the default chess placement, a setupGrid that can only be mutated in setup mode, and it is copied into grid every time the game starts. Grid is the only one that can be mutated mid game. A convenient function reset() is also implemented which copies originGrid into setupGrid. This originGrid -> setupGrid -> grid design ensures a clean hierarchy where an ongoing game cannot accidentally ruin the grid defined at setup, and changing setup does not cause forever loss of the default.
-
-
-
-
-
