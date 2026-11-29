@@ -29,6 +29,8 @@ class ChessBoard {
 	// Internal coordinate & grid helpers
 	// This will convert coordinates from a4, c3, etc to numerical [x][y]
 	Coordinate convertCoordinate(const std::string& input) const;
+	// This does the exact opposite of convertCoordinate
+	std::string convertToString(int row, int col) const;
 	void copyGrid(const char (&src)[8][8], char (&dst)[8][8]);
 	static int my_abs(int x);
 
@@ -73,6 +75,8 @@ public:
 
 	// Move pipeline entry point
 	bool boardSideChecks(const std::string& moveFrom, const std::string& moveTo, char piece) const;
+	bool kingInCheck(bool white) const;
+	bool hasLegalMoves(bool white) const;
 };
 
 #endif
