@@ -14,7 +14,9 @@ void ChessBoard::copyGrid(const char (&src)[8][8], char (&dst)[8][8]) {
 // Constructor
 ChessBoard::ChessBoard() {
     copyGrid(originGrid, setupGrid);
-	copyGrid(setupGrid, grid);
+	resetBoard(); /* Changed this because resetBoard calls copyGrid(setupGrid, grid) anyways,
+					additionally when we make the computer player every board will have the
+					castling and en passant states reset to default */
 }
 
 // Overrides << operator to display the board
@@ -630,4 +632,40 @@ bool ChessBoard::hasLegalMoves(bool isWhite) const {
     }
     // No legal moves
     return false;
+}
+
+bool ChessBoard::validSetup() {
+    int whiteKings = 0;
+    int blackKings = 0;
+
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 8; ++col) {
+            char piece = setupGrid[row][col];
+            if (piece == 'K') {
+                whiteKings++;
+            }
+            if (piece == 'k') {
+                blackKings++;
+            }
+            // Makes sure no pawns are allowed on the first or last rank
+            if ((row == 0 || row == 7) && (piece == 'P' || piece == 'p')) {
+                return false;
+            }
+        }
+    }
+
+    // Make sure there is only one king for each colour
+    if (whiteKings != 1 || blackKings != 1) {
+        return false;
+    }
+
+    // Calls resetBoard so the new board will be copied to use for kingInCheck and not the previous one
+    resetBoard();
+
+    // Make sure neither king is in check
+    if (kingInCheck(true) || kingInCheck(false)) {
+        return false;
+    }
+
+    return true;	
 }

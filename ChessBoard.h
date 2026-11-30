@@ -77,6 +77,7 @@ public:
 	bool boardSideChecks(const std::string& moveFrom, const std::string& moveTo, char piece) const;
 	bool kingInCheck(bool white) const;
 	bool hasLegalMoves(bool white) const;
+	bool validSetup(); // Makes sure the position is valid before exiting
 };
 
 #endif

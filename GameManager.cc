@@ -160,6 +160,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 		}
 	} else if (s == "reset") { // This is a custom feature, not required
 		board.resetSetup();
+		startingWhite = true; // By default white moves first
 		board.drawSetup();
 	} else if (s == "clear") { // This is a custom feature, not required
 		board.clearBoard();
@@ -167,7 +168,11 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 	} else if (s == "print") { // This is a custom feature
 		board.drawSetup();
 	} else if (s == "done") { // Exists setup mode
-		setupOn = false;
+		if (board.validSetup()) {
+			setupOn = false;
+		} else {
+			std::cout << "Invalid board configuration.\n";
+		}
 	} else {
 		invalidInput();
 	}
@@ -331,7 +336,17 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
+				board.resetSetup(); // Deletes custom positions when starting a regular game
+				startingWhite = true; // Ensures normal games will have white to move first
 				std::cout << board;
+
+				// Checks if the starting position is a stalemate (no need for kingInCheck because validSetup guarantees it isn't)
+				if (!board.hasLegalMoves(whiteTurn)) {
+					std::cout << "Stalemate!\n";
+					whiteScore += 0.5;
+					blackScore += 0.5;
+					gameOn = false;
+				}
 			} else {
 				invalidInput();
 			}
