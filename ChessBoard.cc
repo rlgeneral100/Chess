@@ -65,6 +65,7 @@ void ChessBoard::clearBoard() {
     }
 }
 
+// Just returns setupGrid to original normal chess
 void ChessBoard::resetSetup() {
 	copyGrid(originGrid, setupGrid);
 }
