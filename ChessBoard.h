@@ -75,6 +75,7 @@ public:
 
 	// Move pipeline entry point
 	bool boardSideChecks(const std::string& moveFrom, const std::string& moveTo, char piece) const;
+	bool isLegalMove(const std::string& moveFrom, const std::string& moveTo, bool whiteTurn) const;
 	bool kingInCheck(bool white) const;
 	bool hasLegalMoves(bool white) const;
 };

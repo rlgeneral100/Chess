@@ -25,8 +25,8 @@ class GameManager {
 						because custom positions can have black to move first instead of white.
 						whiteTurn will still work it just tracks who moves during a game.*/
 	// Some of the following may be public candidates
-	/*static?*/ bool validPiece(const std::string& piece) const; // This could be static
-	/*static?*/ bool validPos(const std::string& pos) const;
+	bool validPiece(const std::string& piece) const; // This could be static
+	bool validPos(const std::string& pos) const;
 	bool validGame(std::istringstream& input);
 	bool validMove(const std::string& moveFrom, const std::string& moveTo);
 	void printPrompt() const;

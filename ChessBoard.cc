@@ -565,6 +565,42 @@ bool ChessBoard::boardSideChecks(const std::string& moveFrom, const std::string&
 	       !inCheck(init, dest, piece);
 }
 
+bool ChessBoard::isLegalMove(const std::string& moveFrom, const std::string& moveTo, bool whiteTurn) const {
+    if (moveFrom.length() != 2 || moveTo.length() != 2 || moveFrom == moveTo) {
+        return false;
+    }
+
+    Coordinate init = convertCoordinate(moveFrom);
+    Coordinate dest = convertCoordinate(moveTo);
+    if (init.row < 0 || init.row >= 8 || init.col < 0 || init.col >= 8 ||
+        dest.row < 0 || dest.row >= 8 || dest.col < 0 || dest.col >= 8) {
+        return false;
+    }
+
+    char pieceAt = grid[init.row][init.col];
+    char pieceTo = grid[dest.row][dest.col];
+
+    if (whiteTurn) {
+        if (pieceAt < 'A' || pieceAt > 'Z') {
+            return false;
+        } else if (pieceTo != '_' && (pieceTo >= 'A' && pieceTo <= 'Z')) {
+            return false;
+        }
+    } else {
+        if (pieceAt < 'a' || pieceAt > 'z') {
+            return false;
+        } else if (pieceTo != '_' && (pieceTo >= 'a' && pieceTo <= 'z')) {
+            return false;
+        }
+    }
+
+    if (pieceTo == 'K' || pieceTo == 'k') {
+        return false;
+    }
+
+    return boardSideChecks(moveFrom, moveTo, pieceAt);
+}
+
 bool ChessBoard::kingInCheck(bool white) const {
     char king = white ? 'K' : 'k';
     // Gets the king of whichever colour it is to move
@@ -605,24 +641,12 @@ bool ChessBoard::hasLegalMoves(bool isWhite) const {
                     if (row == destRow && col == destCol) {
                         continue;
                     }
-                    char target = grid[destRow][destCol];
-                    // Can't capture your own pieces
-                    if (isWhite && target >= 'A' && target <= 'Z') {
-                        continue;
-                    }
-                    if (!isWhite && target >= 'a' && target <= 'z') {
-                        continue;
-                    }
-                    // Can't capture a king
-                    if (target == 'K' || target == 'k') {
-                        continue;
-                    }
                     // Convert array indices to chess coordinates
 					std::string moveFrom = convertToString(row, col);
 					std::string moveTo = convertToString(destRow, destCol);
 
                     // Return true when any legal move is found
-                    if (boardSideChecks(moveFrom, moveTo, piece)) {
+                    if (isLegalMove(moveFrom, moveTo, isWhite)) {
                         return true;
                     }
                 }
