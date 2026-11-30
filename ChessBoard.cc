@@ -91,6 +91,14 @@ Coordinate ChessBoard::convertCoordinate(const std::string& input) const {
     return {row, col};
 }
 
+// Converts array indices ([row][col]) into chess coordinates
+std::string ChessBoard::convertToString(int row, int col) const {
+    std::string coord;
+    coord += char('a' + col);
+    coord += char('8' - row);
+    return coord;
+}
+
 // Gets the piece sitting at the specified coordinates
 char ChessBoard::getSlot(const std::string& input) const {
 	Coordinate curr = convertCoordinate(input);
@@ -555,4 +563,72 @@ bool ChessBoard::boardSideChecks(const std::string& moveFrom, const std::string&
 	return validMovePiece(drow, dcol, piece, init.row, take) &&
 	       clearPath(init, dest, drow, dcol, piece) &&
 	       !inCheck(init, dest, piece);
+}
+
+bool ChessBoard::kingInCheck(bool white) const {
+    char king = white ? 'K' : 'k';
+    // Gets the king of whichever colour it is to move
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 8; ++col) {
+            if (grid[row][col] == king) {
+                Coordinate pos = {row, col};
+                return inCheck(pos, pos, king);
+            }
+        }
+    }
+    return false;
+}
+
+/* This will be used as part of detecting checkmate and stalemate, returns true if there is at least
+one legal move available and false otherwise. If kingInCheck is true while this is false it is checkmate,
+if not it will be stalemate. */
+bool ChessBoard::hasLegalMoves(bool isWhite) const {
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 8; ++col) {
+			// Checks moves from all possible pieces
+            char piece = grid[row][col];
+            // Ignore empty pieces and pieces from the opposite colour
+			if (piece == '_') {
+    			continue;
+			}
+            if (isWhite && piece >= 'a') {
+                continue;
+            }
+            if (!isWhite && piece <= 'Z') {
+                continue;
+            }
+
+            // Test every square
+            for (int destRow = 0; destRow < 8; ++destRow) {
+                for (int destCol = 0; destCol < 8; ++destCol) {
+                    // Cannot move to the same square
+                    if (row == destRow && col == destCol) {
+                        continue;
+                    }
+                    char target = grid[destRow][destCol];
+                    // Can't capture your own pieces
+                    if (isWhite && target >= 'A' && target <= 'Z') {
+                        continue;
+                    }
+                    if (!isWhite && target >= 'a' && target <= 'z') {
+                        continue;
+                    }
+                    // Can't capture a king
+                    if (target == 'K' || target == 'k') {
+                        continue;
+                    }
+                    // Convert array indices to chess coordinates
+					std::string moveFrom = convertToString(row, col);
+					std::string moveTo = convertToString(destRow, destCol);
+
+                    // Return true when any legal move is found
+                    if (boardSideChecks(moveFrom, moveTo, piece)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    // No legal moves
+    return false;
 }
