@@ -16,11 +16,14 @@
 
 class GameManager {
 	ChessBoard board;
-	int whiteScore, blackScore;
+	double whiteScore, blackScore; // Changed this to double because draws give half a point
 	// Should those variables be static
 	bool gameOn; // Is game on or over
 	bool setupOn; // Are we in setup format
 	bool whiteTurn; // Is it white or black's turn
+	bool startingWhite; /* This variable can be to keep track of which colour starts a new game, 
+						because custom positions can have black to move first instead of white.
+						whiteTurn will still work it just tracks who moves during a game.*/
 	// Some of the following may be public candidates
 	/*static?*/ bool validPiece(const std::string& piece) const; // This could be static
 	/*static?*/ bool validPos(const std::string& pos) const;

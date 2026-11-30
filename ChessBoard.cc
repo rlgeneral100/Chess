@@ -63,6 +63,7 @@ void ChessBoard::clearBoard() {
     }
 }
 
+// Just returns setupGrid to original normal chess
 void ChessBoard::resetSetup() {
 	copyGrid(originGrid, setupGrid);
 }
@@ -88,6 +89,14 @@ Coordinate ChessBoard::convertCoordinate(const std::string& input) const {
 	int col = input[0] - 'a';
     int row = 8 - (input[1] - '0');
     return {row, col};
+}
+
+// Converts array indices ([row][col]) into chess coordinates
+std::string ChessBoard::convertToString(int row, int col) const {
+    std::string coord;
+    coord += char('a' + col);
+    coord += char('8' - row);
+    return coord;
 }
 
 // Gets the piece sitting at the specified coordinates
@@ -554,8 +563,6 @@ bool ChessBoard::boardSideChecks(const std::string& moveFrom, const std::string&
 	return validMovePiece(drow, dcol, piece, init.row, take) &&
 	       clearPath(init, dest, drow, dcol, piece) &&
 	       !inCheck(init, dest, piece);
-<<<<<<< Updated upstream
-=======
 }
 
 bool ChessBoard::isLegalMove(const std::string& moveFrom, const std::string& moveTo, bool whiteTurn) const {
@@ -648,5 +655,4 @@ bool ChessBoard::hasLegalMoves(bool isWhite) const {
     }
     // No legal moves
     return false;
->>>>>>> Stashed changes
 }

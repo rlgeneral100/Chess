@@ -131,9 +131,9 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
         }
 		
 		if (colour == "white") {
-			whiteTurn = true;
+			startingWhite = true;
 		} else if (colour == "black") {
-			whiteTurn = false;
+			startingWhite = false;
 		} else {
 			invalidInput();
 		}
@@ -203,14 +203,52 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		board.moveToSlot(moveFrom, moveTo, promotion);
 		std::cout << board;
 		whiteTurn = !whiteTurn;
+
+		bool check = board.kingInCheck(whiteTurn);
+		bool legalMoves = board.hasLegalMoves(whiteTurn);
+
+		// Checkmate, no legal moves and king is in check
+		if (!legalMoves && check) {
+			if (whiteTurn) {
+				std::cout << "Checkmate! Black wins!\n";
+				blackScore++;
+			} else {
+				std::cout << "Checkmate! White wins!\n";
+				whiteScore++;
+			}
+			gameOn = false;
+		}
+
+		// Stalemate, no legal moves but king is not in check
+		if (!legalMoves && !check) {
+			std::cout << "Stalemate!\n";
+			whiteScore += 0.5;
+			blackScore += 0.5;
+			gameOn = false;
+		}
+
+		// Normal check
+		if (legalMoves && check) {
+			if (whiteTurn) {
+				std::cout << "White is in check.\n";
+			} else {
+				std::cout << "Black is in check.\n";
+			}
+		}
 	} else {
 		invalidInput();
 	}
 }
 
 // For resigning a game
-// Currently missing score and who lost implementation
 void GameManager::resignManager() {
+	if (whiteTurn) {
+		std::cout << "Black wins!\n";
+		blackScore++;
+	} else {
+		std::cout << "White wins!\n";
+		whiteScore++;
+	}
 	gameOn = false;
 	board.resetBoard();
 }
@@ -222,7 +260,7 @@ void GameManager::invalidInput() const {
 }
 
 // Constructor
-GameManager::GameManager() : whiteScore(0), blackScore(0), gameOn(false), setupOn(false), whiteTurn(true) {}
+GameManager::GameManager() : whiteScore(0), blackScore(0), gameOn(false), setupOn(false), whiteTurn(true), startingWhite(true) {}
 
 void GameManager::printPrompt() const {
 	if (setupOn) {
@@ -270,6 +308,7 @@ void GameManager::runGame() {
 		} else if (s == "game") {
 			if (validGame(input)) {
 				gameOn = true;
+				whiteTurn = startingWhite;
 				board.resetBoard();
 				std::cout << board;
 			} else {
@@ -281,8 +320,11 @@ void GameManager::runGame() {
 
 		printPrompt(); // COMMENT OUT this line if you hate the CLI
 	}
-	
-	std::cout << "Final Score: Big Brother WON!"; // This prints when program ends
+
+	// This prints when program ends
+	std::cout << "Final Score:\n";
+	std::cout << "White: " << whiteScore << '\n';
+	std::cout << "Black: " << blackScore << '\n';
 }
 
 int main() {
