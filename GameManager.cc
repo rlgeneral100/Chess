@@ -85,8 +85,29 @@ bool GameManager::validMove(const std::string& moveFrom, const std::string& move
 		return false;
 	}
 
-	// 2, 3, 4, 5, 6, 7. Turn ownership, target checks, piece rules, clear path, pawn diagonal capture, and no self-check
-	return board.isLegalMove(moveFrom, moveTo, whiteTurn);
+	const char pieceAt = board.getSlot(moveFrom);
+	const char pieceTo = board.getSlot(moveTo);
+
+	// 2 & 3. Moves your piece, and moves to empty square or enemy piece (not yourself)
+	// TODO: Will require some sort of error printing
+	if (whiteTurn) {
+		if (pieceAt < 'A' || pieceAt > 'Z') { // Tries to move black piece
+			return false;
+		} else if (pieceTo != '_' && (pieceTo >= 'A' && pieceTo <= 'Z')) {
+			// pieceTo is white (friendly)
+			return false;
+		}
+	} else { // If black turn
+		if (pieceAt < 'a' || pieceAt > 'z') { // Tries to move white piece
+			return false;
+		} else if (pieceTo != '_' && (pieceTo >= 'a' && pieceTo <= 'z')) {
+			// pieceTo is black (friendly)
+			return false;
+		}
+	}
+
+	// 4, 5, 6, 7. Piece rules, clear path, pawn diagonal capture, and no self-check
+	return board.boardSideChecks(moveFrom, moveTo, pieceAt);
 }
 
 /* The issue is that we could either permanently save the setup
