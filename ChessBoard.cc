@@ -554,4 +554,99 @@ bool ChessBoard::boardSideChecks(const std::string& moveFrom, const std::string&
 	return validMovePiece(drow, dcol, piece, init.row, take) &&
 	       clearPath(init, dest, drow, dcol, piece) &&
 	       !inCheck(init, dest, piece);
+<<<<<<< Updated upstream
+=======
+}
+
+bool ChessBoard::isLegalMove(const std::string& moveFrom, const std::string& moveTo, bool whiteTurn) const {
+    if (moveFrom.length() != 2 || moveTo.length() != 2 || moveFrom == moveTo) {
+        return false;
+    }
+
+    Coordinate init = convertCoordinate(moveFrom);
+    Coordinate dest = convertCoordinate(moveTo);
+    if (init.row < 0 || init.row >= 8 || init.col < 0 || init.col >= 8 ||
+        dest.row < 0 || dest.row >= 8 || dest.col < 0 || dest.col >= 8) {
+        return false;
+    }
+
+    char pieceAt = grid[init.row][init.col];
+    char pieceTo = grid[dest.row][dest.col];
+
+    if (whiteTurn) {
+        if (pieceAt < 'A' || pieceAt > 'Z') {
+            return false;
+        } else if (pieceTo != '_' && (pieceTo >= 'A' && pieceTo <= 'Z')) {
+            return false;
+        }
+    } else {
+        if (pieceAt < 'a' || pieceAt > 'z') {
+            return false;
+        } else if (pieceTo != '_' && (pieceTo >= 'a' && pieceTo <= 'z')) {
+            return false;
+        }
+    }
+
+    if (pieceTo == 'K' || pieceTo == 'k') {
+        return false;
+    }
+
+    return boardSideChecks(moveFrom, moveTo, pieceAt);
+}
+
+bool ChessBoard::kingInCheck(bool white) const {
+    char king = white ? 'K' : 'k';
+    // Gets the king of whichever colour it is to move
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 8; ++col) {
+            if (grid[row][col] == king) {
+                Coordinate pos = {row, col};
+                return inCheck(pos, pos, king);
+            }
+        }
+    }
+    return false;
+}
+
+/* This will be used as part of detecting checkmate and stalemate, returns true if there is at least
+one legal move available and false otherwise. If kingInCheck is true while this is false it is checkmate,
+if not it will be stalemate. */
+bool ChessBoard::hasLegalMoves(bool isWhite) const {
+    for (int row = 0; row < 8; ++row) {
+        for (int col = 0; col < 8; ++col) {
+			// Checks moves from all possible pieces
+            char piece = grid[row][col];
+            // Ignore empty pieces and pieces from the opposite colour
+			if (piece == '_') {
+    			continue;
+			}
+            if (isWhite && piece >= 'a') {
+                continue;
+            }
+            if (!isWhite && piece <= 'Z') {
+                continue;
+            }
+
+            // Test every square
+            for (int destRow = 0; destRow < 8; ++destRow) {
+                for (int destCol = 0; destCol < 8; ++destCol) {
+                    // Cannot move to the same square
+                    if (row == destRow && col == destCol) {
+                        continue;
+                    }
+                    // Convert array indices to chess coordinates
+					std::string moveFrom = convertToString(row, col);
+					std::string moveTo = convertToString(destRow, destCol);
+
+                    // Return true when any legal move is found
+                    if (isLegalMove(moveFrom, moveTo, isWhite)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    // No legal moves
+    return false;
+>>>>>>> Stashed changes
 }
