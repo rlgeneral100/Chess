@@ -62,21 +62,20 @@ bool GameManager::validGame(std::istringstream& input) {
 	if (!(input >> player1 >> player2)) {
 		return false;
 	}
-	
-
-	
+	// Check if arguments are valid
 	if (player1 != "human" && player1 != "computer1" && player1 != "computer2" && player1 != "computer3" && player1 != "computer4") {
 		return false;
 	}
         if (player2 != "human" && player2 != "computer1" && player2 != "computer2" && player2 != "computer3" && player2 != "computer4") {
                 return false;
         }
-
+	// Create players
 	whitePlayer = createPlayer(player1, true);
 	blackPlayer = createPlayer(player2, false);
 	return true;
 }
 
+// Create player based on argument: player or computer[1-4]
 std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool isWhite) const {
 	if (spec == "human") {
 		return std::make_unique<HumanPlayer>(isWhite);
@@ -85,6 +84,7 @@ std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool 
 	return std::make_unique<ComputerPlayer>(isWhite, aiLevel);
 }
 
+// Applies move to board
 void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
 	board.moveToSlot(moveFrom, moveTo, promotion);
 	std::cout << board;
@@ -213,16 +213,17 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			invalidInput();
 			return;
 		}
-		
+		// Computer move
 		if (currentPlayer->isComputer()) {
+			// Reject arguments
 			std::string extra;
 			if (input >> extra) {
 				invalidInput();
 				return;
 			}
-
-			auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
-			std::string moveStr = cpu->sendMove(board);
+			// Convert to ComputerPlayer* and get computer move based on level
+			auto* computer = static_cast<ComputerPlayer*>(currentPlayer);
+			std::string moveStr = computer->sendMove(board);
 			if (moveStr.empty()) {
 				invalidInput();
 				return;
@@ -245,7 +246,7 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			}
 			return;
 		}
-		
+		// Human move
 		std::string moveFrom, moveTo;
 		
 		if (!(input >> moveFrom >> moveTo)) {
