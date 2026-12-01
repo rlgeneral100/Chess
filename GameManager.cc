@@ -124,31 +124,25 @@ void GameManager::executeTurnMove(const std::string& moveFrom, const std::string
 }
 
 void GameManager::processComputerTurns() {
-	while(gameOn) {
-		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
-		
-		if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
-			break;
-		}
-		auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
-		std::string moveStr = cpu->sendMove(board);
-		if (moveStr.empty()) {
-			break;
-		}
-
-		std::istringstream moveStream(moveStr);
-		std::string from, to, promoStr;
-		if (!(moveStream >> from >> to)) {
-			break;
-		}
-
-		char promotion = '\0';
-		if (moveStream >> promoStr && !promoStr.empty()) {
-			promotion = promoStr[0];
-		}
-
-		executeTurnMove(from, to, promotion);
+	Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
+	if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
+		return;
 	}
+	auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
+	std::string moveStr = cpu->sendMove(board);
+	if (moveStr.empty()) {
+		return;
+	}
+	std::istringstream moveStream(moveStr);
+	std::string from, to, promoStr;
+	if (!(moveStream >> from >> to)) {
+		return;
+	}
+	char promotion = '\0';
+	if (moveStream >> promoStr && !promoStr.empty()) {
+		promotion = promoStr[0];
+	}
+	executeTurnMove(from, to, promotion);
 }
 
 // This function will require:
@@ -241,7 +235,12 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 	} else if (s == "move") {
 		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
 		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
-			invalidInput();
+			std::string extra;
+			if (input >> extra) { // This follows the assignment where to make a computer move you type move
+				invalidInput();
+				return;
+			}
+			processComputerTurns();
 			return;
 		}
 		
@@ -287,7 +286,6 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		}
 
 		executeTurnMove(moveFrom, moveTo, promotion);
-		processComputerTurns();
 	} else {
 		invalidInput();
 	}

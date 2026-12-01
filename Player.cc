@@ -216,7 +216,47 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         return formatMove(pickRandomMove(legalMoves));
     }
 
-    // Collect moves that do not immediately walk onto an enemy-attacked square
+    // Level 2: Prefers captures and checks over other moves
+    if (level == 2) {
+        std::vector<Move> preferredMoves;
+        for (const Move& move : legalMoves) {
+            char piece = board.getSlot(move.from);
+            char target = board.getSlot(move.to);
+
+            // Check for captures
+            bool capture = isEnemyPiece(target, isWhite);
+
+            // Since pawn captures are diagonal en passant is automatically accounted for here
+            if ((piece ==  'P' || piece == 'p') && move.from[0] != move.to[0]) {
+                capture = true;
+            }
+
+            // Tests the move on a temporary board
+            ChessBoard testBoard = board;
+            testBoard.moveToSlot(move.from, move.to, move.promotion);
+
+            // Check if the move is a check
+            bool check = testBoard.kingInCheck(!isWhite);
+
+            if (capture || check) {
+                preferredMoves.push_back(move);
+            }
+            
+            // Chooses a capture or check move if the array isn't empty, otherwise default to the normal legal moves array
+            std::cout << "Level :" << level << '\n';
+            std::cout << "Legal moves :" << legalMoves.size() << '\n';
+            std::cout << "Preferred moves :" << preferredMoves.size() << '\n';
+            for (const Move& move : preferredMoves) {
+                std::cout << formatMove(move) << '\n';
+            }
+            if (!preferredMoves.empty()) {
+                return formatMove(pickRandomMove(preferredMoves));
+            }
+            return formatMove(pickRandomMove(legalMoves));
+        }
+    }
+
+    // Collect moves that do not immediately walk onto an enemy-attacked square (this is below level 2 now since it didn't use it)
     std::vector<Move> safeMoves;
     for (const Move& move : legalMoves) {
         if (!isSquareAttackedByEnemy(board, move.to)) {
@@ -224,39 +264,57 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         }
     }
 
-    // Level 2: avoid getting captured when safe destinations exist
-    if (level == 2) {
-        if (!safeMoves.empty()) {
-            return formatMove(pickRandomMove(safeMoves));
+    // Level 3: Prefers avoiding capture along with the previous capturing and checking moves
+    if (level == 3) {
+        std::vector<Move> preferredMoves;
+        /* This is needed because we need to simulate responses after the current move to make sure
+        a piece avoids getting immediately captured afterwards */
+        ComputerPlayer opponent(!isWhite, 1);
+        for (const Move& move : legalMoves) {
+            char piece = board.getSlot(move.from);
+            char target = board.getSlot(move.to);
+
+            // Check for captures
+            bool capture = isEnemyPiece(target, isWhite);
+
+            // Since pawn captures are diagonal en passant is automatically accounted for here
+            if ((piece ==  'P' || piece == 'p') && move.from[0] != move.to[0]) {
+                capture = true;
+            }
+
+            // Tests the move on a temporary board
+            ChessBoard testBoard = board;
+            testBoard.moveToSlot(move.from, move.to, move.promotion);
+
+            // Check if the move is a check
+            bool check = testBoard.kingInCheck(!isWhite);
+
+            // Check if the piece that just moved can be captured
+            bool safe = true;
+            for (const Move& response : opponent.generateMoves(testBoard)) {
+                std::string capturedSquare = response.to;
+                char piece = testBoard.getSlot(response.from);
+
+                // Account for en passant again
+                if ((piece == 'P' || piece == 'p') && response.from[0] != response.to[0] && testBoard.getSlot(response.to) == '_') {
+                    capturedSquare[1] = response.from[1];
+                }
+                
+                if (capturedSquare == move.to) {
+                    safe = false;
+                    break;
+                }
+            }
+
+            if (safe || capture || check) {
+                preferredMoves.push_back(move);
+            }
+        }
+
+        if (!preferredMoves.empty()) {
+            return formatMove(pickRandomMove(preferredMoves));
         }
         return formatMove(pickRandomMove(legalMoves));
-    }
-
-    // Level 3: look for fair trades (captured piece >= moving piece in pieceValue)
-    // while avoiding capture when possible
-    std::vector<Move> fairTrades;
-    for (const Move& move : legalMoves) {
-        char targetPiece = board.getSlot(move.to);
-        if (!isEnemyPiece(targetPiece, isWhite)) {
-            continue;
-        }
-
-        char movingPiece = board.getSlot(move.from);
-        int capturedScore = getPieceImportance(targetPiece);
-        int movingScore = getPieceImportance(movingPiece);
-        bool destAttacked = isSquareAttackedByEnemy(board, move.to);
-
-        // Fair trade: either destination is not attacked, or captured piece is at least as valuable
-        if (!destAttacked || capturedScore >= movingScore) {
-            fairTrades.push_back(move);
-        }
-    }
-
-    if (!fairTrades.empty()) {
-        return formatMove(pickRandomMove(fairTrades));
-    }
-    if (!safeMoves.empty()) {
-        return formatMove(pickRandomMove(safeMoves));
     }
     return formatMove(pickRandomMove(legalMoves));
 }
