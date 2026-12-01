@@ -63,17 +63,14 @@ bool GameManager::validGame(std::istringstream& input) {
 		return false;
 	}
 	
-	auto isValidSpec = [](const std::string& s) {
-		return	s == "human" ||
-			s == "computer1" ||
-			s == "computer2" ||
-			s == "computer3" ||
-			s == "computer4";
-	};
+
 	
-	if (!isValidSpec(player1) || !isValidSpec(player2)) {
+	if (player1 != "human" && player1 != "computer1" && player1 != "computer2" && player1 != "computer3" && player1 != "computer4") {
 		return false;
 	}
+        if (player2 != "human" && player2 != "computer1" && player2 != "computer2" && player2 != "computer3" && player2 != "computer4") {
+                return false;
+        }
 
 	whitePlayer = createPlayer(player1, true);
 	blackPlayer = createPlayer(player2, false);
@@ -120,34 +117,6 @@ void GameManager::executeTurnMove(const std::string& moveFrom, const std::string
 		} else {
 			std::cout << "Black is in check.\n";
 		}
-	}
-}
-
-void GameManager::processComputerTurns() {
-	while(gameOn) {
-		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
-		
-		if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
-			break;
-		}
-		auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
-		std::string moveStr = cpu->sendMove(board);
-		if (moveStr.empty()) {
-			break;
-		}
-
-		std::istringstream moveStream(moveStr);
-		std::string from, to, promoStr;
-		if (!(moveStream >> from >> to)) {
-			break;
-		}
-
-		char promotion = '\0';
-		if (moveStream >> promoStr && !promoStr.empty()) {
-			promotion = promoStr[0];
-		}
-
-		executeTurnMove(from, to, promotion);
 	}
 }
 
@@ -240,8 +209,40 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		return;
 	} else if (s == "move") {
 		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
-		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
+		if (currentPlayer == nullptr) {
 			invalidInput();
+			return;
+		}
+		
+		if (currentPlayer->isComputer()) {
+			std::string extra;
+			if (input >> extra) {
+				invalidInput();
+				return;
+			}
+
+			auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
+			std::string moveStr = cpu->sendMove(board);
+			if (moveStr.empty()) {
+				invalidInput();
+				return;
+			}
+
+			std::istringstream moveStream(moveStr);
+			std::string from, to, promoStr;
+			if (!(moveStream >> from >> to)) {
+				invalidInput();
+				return;
+			}
+
+			char promotion = '\0';
+			if (moveStream >> promoStr && !promoStr.empty()) {
+				promotion = promoStr[0];
+			}
+
+			if (gameOn) {
+				executeTurnMove(from, to, promotion);
+			}
 			return;
 		}
 		
@@ -287,7 +288,6 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		}
 
 		executeTurnMove(moveFrom, moveTo, promotion);
-		processComputerTurns();
 	} else {
 		invalidInput();
 	}

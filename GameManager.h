@@ -36,7 +36,6 @@ class GameManager {
 	
 	std::unique_ptr<Player> createPlayer(const std::string& spec, bool isWhite) const; //NEW
 	void executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion); //NEW
-	void processComputerTurns();
 	
 	void printPrompt() const;
 	void setupManager(const std::string& s, std::istringstream& input); // Controls altered setup commands
