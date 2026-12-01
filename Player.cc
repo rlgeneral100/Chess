@@ -243,12 +243,6 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
             }
             
             // Chooses a capture or check move if the array isn't empty, otherwise default to the normal legal moves array
-            std::cout << "Level :" << level << '\n';
-            std::cout << "Legal moves :" << legalMoves.size() << '\n';
-            std::cout << "Preferred moves :" << preferredMoves.size() << '\n';
-            for (const Move& move : preferredMoves) {
-                std::cout << formatMove(move) << '\n';
-            }
             if (!preferredMoves.empty()) {
                 return formatMove(pickRandomMove(preferredMoves));
             }
