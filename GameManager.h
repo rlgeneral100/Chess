@@ -12,10 +12,14 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <memory> // NEW
 #include "ChessBoard.h"
+#include "Player.h" // NEW
 
 class GameManager {
 	ChessBoard board;
+	std::unique_ptr<Player> whitePlayer; // NEW
+	std::unique_ptr<Player> blackPlayer; // NEW
 	double whiteScore, blackScore; // Changed this to double because draws give half a point
 	// Should those variables be static
 	bool gameOn; // Is game on or over
@@ -29,6 +33,11 @@ class GameManager {
 	/*static?*/ bool validPos(const std::string& pos) const;
 	bool validGame(std::istringstream& input);
 	bool validMove(const std::string& moveFrom, const std::string& moveTo);
+	
+	std::unique_ptr<Player> createPlayer(const std::string& spec, bool isWhite) const; //NEW
+	void executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion); //NEW
+	void processComputerTurns();
+	
 	void printPrompt() const;
 	void setupManager(const std::string& s, std::istringstream& input); // Controls altered setup commands
 	void gameOnManager(const std::string&s, std::istringstream& input); // Sets up ChessBoard for a new game

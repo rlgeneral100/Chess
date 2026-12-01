@@ -1,4 +1,5 @@
 #include <sstream>
+#include <string>
 #include "GameManager.h"
 #include "ChessBoard.h"
 
@@ -62,13 +63,92 @@ bool GameManager::validGame(std::istringstream& input) {
 		return false;
 	}
 	
-	// Players can either be human or computer[1-4]
-	if ((player1 == "human" || player1.starts_with("computer")) &&
-		(player2 == "human" || player2.starts_with("computer"))) {
-		return true;	
-	}
+	auto isValidSpec = [](const std::string& s) {
+		return	s == "human" ||
+			s == "computer1" ||
+			s == "computer2" ||
+			s == "computer3" ||
+			s == "computer4";
+	};
 	
-	return false;
+	if (!isValidSpec(player1) || !isValidSpec(player2)) {
+		return false;
+	}
+
+	whitePlayer = createPlayer(player1, true);
+	blackPlayer = createPlayer(player2, false);
+	return true;
+}
+
+std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool isWhite) const {
+	if (spec == "human") {
+		return std::make_unique<HumanPlayer>(isWhite);
+	}
+	int aiLevel = spec.back() - '0';
+	return std::make_unique<ComputerPlayer>(isWhite, aiLevel);
+}
+
+void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
+	board.moveToSlot(moveFrom, moveTo, promotion);
+	std::cout << board;
+	whiteTurn = !whiteTurn;
+	bool check = board.kingInCheck(whiteTurn);
+	bool legalMoves = board.hasLegalMoves(whiteTurn);
+
+	// Checkmate, no legal moves and king is in check
+	if (!legalMoves && check) {
+		if(whiteTurn) {
+			std::cout << "Checkmate! Black wins!\n";
+			blackScore++;
+		} else {
+			std::cout << "Checkmate! White wins!\n";
+			whiteScore++;
+		}
+		gameOn = false;
+	}
+	// Statemate, no legal moves but king is not in check
+	if (!legalMoves && !check) {
+		std::cout << "Stalemate!\n";
+		whiteScore += 0.5;
+		blackScore += 0.5;
+		gameOn = false;
+	}
+	// Normal check
+	if (legalMoves && check) {
+		if (whiteTurn) {
+			std::cout << "White is in check.\n";
+		} else {
+			std::cout << "Black is in check.\n";
+		}
+	}
+}
+
+void GameManager::processComputerTurns() {
+	while(gameOn) {
+		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
+		
+		if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
+			break;
+		}
+		auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
+		std::string moveStr = cpu->sendMove(board);
+		if (moveStr.empty()) {
+			break;
+		}
+
+		std::istringstream moveStream(moveStr);
+		std::string from, to, promoStr;
+		if (!(moveStream >> from >> to)) {
+			break;
+		}
+
+		char promotion = '\0';
+		if (moveStream >> promoStr && !promoStr.empty()) {
+			promotion = promoStr[0];
+		}
+
+		executeTurnMove(from, to, promotion);
+	}
 }
 
 // This function will require:
@@ -159,6 +239,12 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		resignManager();
 		return;
 	} else if (s == "move") {
+		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
+		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
+			invalidInput();
+			return;
+		}
+		
 		std::string moveFrom, moveTo;
 		
 		if (!(input >> moveFrom >> moveTo)) {
@@ -200,41 +286,8 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			return;
 		}
 
-		board.moveToSlot(moveFrom, moveTo, promotion);
-		std::cout << board;
-		whiteTurn = !whiteTurn;
-
-		bool check = board.kingInCheck(whiteTurn);
-		bool legalMoves = board.hasLegalMoves(whiteTurn);
-
-		// Checkmate, no legal moves and king is in check
-		if (!legalMoves && check) {
-			if (whiteTurn) {
-				std::cout << "Checkmate! Black wins!\n";
-				blackScore++;
-			} else {
-				std::cout << "Checkmate! White wins!\n";
-				whiteScore++;
-			}
-			gameOn = false;
-		}
-
-		// Stalemate, no legal moves but king is not in check
-		if (!legalMoves && !check) {
-			std::cout << "Stalemate!\n";
-			whiteScore += 0.5;
-			blackScore += 0.5;
-			gameOn = false;
-		}
-
-		// Normal check
-		if (legalMoves && check) {
-			if (whiteTurn) {
-				std::cout << "White is in check.\n";
-			} else {
-				std::cout << "Black is in check.\n";
-			}
-		}
+		executeTurnMove(moveFrom, moveTo, promotion);
+		processComputerTurns();
 	} else {
 		invalidInput();
 	}
