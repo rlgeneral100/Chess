@@ -49,6 +49,55 @@ namespace {
         std::uniform_int_distribution<std::size_t> dist(0, candidates.size() - 1);
         return candidates[dist(getRng())];
     }
+
+    bool isCaptureMove(const ChessBoard& board, const Move& move, bool isWhite) {
+        char piece = board.getSlot(move.from);
+        char target = board.getSlot(move.to);
+
+        if (isEnemyPiece(target, isWhite)) {
+            return true;
+        }
+        // Diagonal pawn move onto an empty square corresponds to en passant
+        if ((piece == 'P' || piece == 'p') && move.from[0] != move.to[0] && target == '_') {
+            return true;
+        }
+        return false;
+    }
+
+    char getCapturedPieceChar(const ChessBoard& board, const Move& move, bool isWhite) {
+        char target = board.getSlot(move.to);
+        if (isEnemyPiece(target, isWhite)) {
+            return target;
+        }
+        char piece = board.getSlot(move.from);
+        if ((piece == 'P' || piece == 'p') && move.from[0] != move.to[0] && target == '_') {
+            std::string epSquare{move.to[0], move.from[1]};
+            return board.getSlot(epSquare);
+        }
+        return '_';
+    }
+
+    bool isPieceSafeAfterMove(const ChessBoard& board, const Move& move, bool isWhite) {
+        ChessBoard testBoard = board;
+        testBoard.moveToSlot(move.from, move.to, move.promotion);
+
+        ComputerPlayer opponent(!isWhite, 1);
+        for (const Move& response : opponent.generateMoves(testBoard)) {
+            std::string capturedSquare = response.to;
+            char respPiece = testBoard.getSlot(response.from);
+
+            if ((respPiece == 'P' || respPiece == 'p') &&
+                response.from[0] != response.to[0] &&
+                testBoard.getSlot(response.to) == '_') {
+                capturedSquare[1] = response.from[1];
+            }
+
+            if (capturedSquare == move.to) {
+                return false;
+            }
+        }
+        return true;
+    }
 } // namespace
 
 Player::Player(bool whiteSide, int startingPieces)
@@ -211,104 +260,76 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         return "";
     }
 
-    // Level 1: any random legal move
+    // Level 1: random legal move
     if (level <= 1) {
         return formatMove(pickRandomMove(legalMoves));
     }
 
-    // Level 2: Prefers captures and checks over other moves
-    if (level == 2) {
-        std::vector<Move> preferredMoves;
-        for (const Move& move : legalMoves) {
-            char piece = board.getSlot(move.from);
-            char target = board.getSlot(move.to);
-
-            // Check for captures
-            bool capture = isEnemyPiece(target, isWhite);
-
-            // Since pawn captures are diagonal en passant is automatically accounted for here
-            if ((piece ==  'P' || piece == 'p') && move.from[0] != move.to[0]) {
-                capture = true;
-            }
-
-            // Tests the move on a temporary board
-            ChessBoard testBoard = board;
-            testBoard.moveToSlot(move.from, move.to, move.promotion);
-
-            // Check if the move is a check
-            bool check = testBoard.kingInCheck(!isWhite);
-
-            if (capture || check) {
-                preferredMoves.push_back(move);
-            }
-            
-            // Chooses a capture or check move if the array isn't empty, otherwise default to the normal legal moves array
-            if (!preferredMoves.empty()) {
-                return formatMove(pickRandomMove(preferredMoves));
-            }
-            return formatMove(pickRandomMove(legalMoves));
-        }
-    }
-
-    // Collect moves that do not immediately walk onto an enemy-attacked square (this is below level 2 now since it didn't use it)
+    std::vector<Move> captureMoves;
     std::vector<Move> safeMoves;
+    std::vector<Move> safeCaptureMoves;
+    std::vector<Move> fairCaptureMoves;
+
     for (const Move& move : legalMoves) {
-        if (!isSquareAttackedByEnemy(board, move.to)) {
+        bool capture = isCaptureMove(board, move, isWhite);
+        bool safe = (level >= 3) ? isPieceSafeAfterMove(board, move, isWhite) : true;
+
+        if (capture) {
+            captureMoves.push_back(move);
+            if (safe) {
+                safeCaptureMoves.push_back(move);
+            }
+
+            char movingPiece = (move.promotion != '\0') ? move.promotion : board.getSlot(move.from);
+            char capturedPiece = getCapturedPieceChar(board, move, isWhite);
+            int movingValue = getPieceImportance(movingPiece);
+            int capturedValue = getPieceImportance(capturedPiece);
+
+            // Fair capture: value of captured piece is at least value of moving piece (and safe when checking level 4)
+            if (capturedValue >= movingValue && safe) {
+                fairCaptureMoves.push_back(move);
+            }
+        }
+
+        if (level >= 3 && safe) {
             safeMoves.push_back(move);
         }
     }
 
-    // Level 3: Prefers avoiding capture along with the previous capturing and checking moves
-    if (level == 3) {
-        std::vector<Move> preferredMoves;
-        /* This is needed because we need to simulate responses after the current move to make sure
-        a piece avoids getting immediately captured afterwards */
-        ComputerPlayer opponent(!isWhite, 1);
-        for (const Move& move : legalMoves) {
-            char piece = board.getSlot(move.from);
-            char target = board.getSlot(move.to);
-
-            // Check for captures
-            bool capture = isEnemyPiece(target, isWhite);
-
-            // Since pawn captures are diagonal en passant is automatically accounted for here
-            if ((piece ==  'P' || piece == 'p') && move.from[0] != move.to[0]) {
-                capture = true;
-            }
-
-            // Tests the move on a temporary board
-            ChessBoard testBoard = board;
-            testBoard.moveToSlot(move.from, move.to, move.promotion);
-
-            // Check if the move is a check
-            bool check = testBoard.kingInCheck(!isWhite);
-
-            // Check if the piece that just moved can be captured
-            bool safe = true;
-            for (const Move& response : opponent.generateMoves(testBoard)) {
-                std::string capturedSquare = response.to;
-                char piece = testBoard.getSlot(response.from);
-
-                // Account for en passant again
-                if ((piece == 'P' || piece == 'p') && response.from[0] != response.to[0] && testBoard.getSlot(response.to) == '_') {
-                    capturedSquare[1] = response.from[1];
-                }
-                
-                if (capturedSquare == move.to) {
-                    safe = false;
-                    break;
-                }
-            }
-
-            if (safe || capture || check) {
-                preferredMoves.push_back(move);
-            }
-        }
-
-        if (!preferredMoves.empty()) {
-            return formatMove(pickRandomMove(preferredMoves));
+    // Level 2: prefers captures
+    if (level == 2) {
+        if (!captureMoves.empty()) {
+            return formatMove(pickRandomMove(captureMoves));
         }
         return formatMove(pickRandomMove(legalMoves));
+    }
+
+    // Level 3: prefers captures and avoids capture
+    if (level == 3) {
+        if (!safeCaptureMoves.empty()) {
+            return formatMove(pickRandomMove(safeCaptureMoves));
+        }
+        if (!safeMoves.empty()) {
+            return formatMove(pickRandomMove(safeMoves));
+        }
+        if (!captureMoves.empty()) {
+            return formatMove(pickRandomMove(captureMoves));
+        }
+        return formatMove(pickRandomMove(legalMoves));
+    }
+
+    // Level 4+: prefers fair captures, then safe captures, then safe moves, then any capture
+    if (!fairCaptureMoves.empty()) {
+        return formatMove(pickRandomMove(fairCaptureMoves));
+    }
+    if (!safeCaptureMoves.empty()) {
+        return formatMove(pickRandomMove(safeCaptureMoves));
+    }
+    if (!safeMoves.empty()) {
+        return formatMove(pickRandomMove(safeMoves));
+    }
+    if (!captureMoves.empty()) {
+        return formatMove(pickRandomMove(captureMoves));
     }
     return formatMove(pickRandomMove(legalMoves));
 }
