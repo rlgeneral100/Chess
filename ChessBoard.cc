@@ -32,6 +32,7 @@ std::ostream& operator<<(std::ostream& os, const ChessBoard& board) {
 }
 
 void ChessBoard::drawSetup() const {
+	std::cout << '\n';
     for (int row = 0; row < 8; ++row) {
         std::cout << (8 - row) << " "; // Row labels
         for (int col = 0; col < 8; ++col) {
@@ -39,7 +40,7 @@ void ChessBoard::drawSetup() const {
         }
         std::cout << '\n';
     }
-    std::cout << "  a b c d e f g h\n";
+    std::cout << "  a b c d e f g h\n\n";
 }
 
 // Gets grid ready for a new game by copying setup grid into it
