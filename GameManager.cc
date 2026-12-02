@@ -1,4 +1,5 @@
 #include <sstream>
+#include <string>
 #include "GameManager.h"
 #include "ChessBoard.h"
 
@@ -62,13 +63,96 @@ bool GameManager::validGame(std::istringstream& input) {
 		return false;
 	}
 	
-	// Players can either be human or computer[1-4]
-	if ((player1 == "human" || player1.starts_with("computer")) &&
-		(player2 == "human" || player2.starts_with("computer"))) {
-		return true;	
-	}
+	// Valid command check
+	auto isValidSpec = [](const std::string& s) {
+		return	s == "human" ||
+			s == "computer1" ||
+			s == "computer2" ||
+			s == "computer3" ||
+			s == "computer4";
+	};
 	
-	return false;
+	if (!isValidSpec(player1) || !isValidSpec(player2)) {
+		return false;
+	}
+
+	whitePlayer = createPlayer(player1, true);
+	blackPlayer = createPlayer(player2, false);
+	return true;
+}
+
+// Creates player
+std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool isWhite) const {
+	if (spec == "human") {
+		return std::make_unique<HumanPlayer>(isWhite);
+	}
+	int aiLevel = spec.back() - '0';
+	return std::make_unique<ComputerPlayer>(isWhite, aiLevel);
+}
+
+void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
+	board.moveToSlot(moveFrom, moveTo, promotion);
+	std::cout << board;
+	whiteTurn = !whiteTurn;
+	bool check = board.kingInCheck(whiteTurn);
+	bool legalMoves = board.hasLegalMoves(whiteTurn);
+
+	// Checkmate, no legal moves and king is in check
+	if (!legalMoves && check) {
+		if(whiteTurn) {
+			std::cout << "Checkmate! Black wins!\n";
+			blackScore++;
+		} else {
+			std::cout << "Checkmate! White wins!\n";
+			whiteScore++;
+		}
+		gameOn = false;
+	}
+	// Statemate, no legal moves but king is not in check
+	if (!legalMoves && !check) {
+		std::cout << "Stalemate!\n";
+		whiteScore += 0.5;
+		blackScore += 0.5;
+		gameOn = false;
+	}
+	// Normal check
+	if (legalMoves && check) {
+		if (whiteTurn) {
+			std::cout << "White is in check.\n";
+		} else {
+			std::cout << "Black is in check.\n";
+		}
+	}
+}
+
+// Queries the active computer player for a move, parses the returned move string, and executes it
+void GameManager::processComputerTurns() {
+	// Grab whoever's turn it is and make sure they're actually an AI
+	Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
+	if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
+		return;
+	}
+
+	// Ask the AI to pick a move on the current board (empty string means no legal moves left)
+	auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
+	std::string moveStr = cpu->sendMove(board);
+	if (moveStr.empty()) {
+		return;
+	}
+
+	// Parse the move string ("from to" and optional promotion piece like "Q")
+	std::istringstream moveStream(moveStr);
+	std::string from, to, promoStr;
+	if (!(moveStream >> from >> to)) {
+		return;
+	}
+	char promotion = '\0';
+	if (moveStream >> promoStr && !promoStr.empty()) {
+		promotion = promoStr[0];
+	}
+
+	// Apply the move to the board, flip turns, and check for check/checkmate/stalemate
+	executeTurnMove(from, to, promotion);
 }
 
 // This function will require:
@@ -85,29 +169,8 @@ bool GameManager::validMove(const std::string& moveFrom, const std::string& move
 		return false;
 	}
 
-	const char pieceAt = board.getSlot(moveFrom);
-	const char pieceTo = board.getSlot(moveTo);
-
-	// 2 & 3. Moves your piece, and moves to empty square or enemy piece (not yourself)
-	// TODO: Will require some sort of error printing
-	if (whiteTurn) {
-		if (pieceAt < 'A' || pieceAt > 'Z') { // Tries to move black piece
-			return false;
-		} else if (pieceTo != '_' && (pieceTo >= 'A' && pieceTo <= 'Z')) {
-			// pieceTo is white (friendly)
-			return false;
-		}
-	} else { // If black turn
-		if (pieceAt < 'a' || pieceAt > 'z') { // Tries to move white piece
-			return false;
-		} else if (pieceTo != '_' && (pieceTo >= 'a' && pieceTo <= 'z')) {
-			// pieceTo is black (friendly)
-			return false;
-		}
-	}
-
-	// 4, 5, 6, 7. Piece rules, clear path, pawn diagonal capture, and no self-check
-	return board.boardSideChecks(moveFrom, moveTo, pieceAt);
+	// 2, 3, 4, 5, 6, 7. Turn ownership, target checks, piece rules, clear path, pawn diagonal capture, and no self-check
+	return board.isLegalMove(moveFrom, moveTo, whiteTurn);
 }
 
 /* The issue is that we could either permanently save the setup
@@ -123,6 +186,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
         }
 		if (!validPiece(piece) || !validPos(pos)) {
 			invalidInput();
+			std::cout << "Not a valid piece or not valid position\n";
 			return;
 		}
 		
@@ -138,6 +202,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
         }
 		if (!validPos(pos)) {
 			invalidInput();
+			std::cout << "Enter a valid postion\n";
 			return;
 		}
 		
@@ -157,6 +222,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 			startingWhite = false;
 		} else {
 			invalidInput();
+			std::cout << "Invalid colour\n";
 		}
 	} else if (s == "reset") { // This is a custom feature, not required
 		board.resetSetup();
@@ -167,9 +233,16 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 	} else if (s == "print") { // This is a custom feature
 		board.drawSetup();
 	} else if (s == "done") { // Exists setup mode
-		setupOn = false;
+		if (!board.isValidSetup()) {
+			invalidInput();
+			std::cout << "Cannot leave setup: board must have 1 white king, 1 black king, "
+			             "no pawns on row 1 or 8, and neither king in check.\n";
+		} else {
+			setupOn = false;
+		}
 	} else {
 		invalidInput();
+		std::cout << "+, -, =, reset, clear, print, and done are valid commands\n";
 	}
 }
 
@@ -179,14 +252,47 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 	if (s == "resign") {
 		resignManager();
 		return;
+	} else if (s == "undo") {
+		// Reject unexpected extra tokens after "undo"
+		std::string extra;
+		if (input >> extra) {
+			invalidInput();
+			std::cout << "Extra arguments\n";
+			return;
+		}
+
+		// Revert the board state and restore turn / active-game status
+		if (board.undoMove()) {
+			whiteTurn = !whiteTurn;
+			gameOn = true; // Re-enable play if undoing from a checkmate/stalemate end state
+			std::cout << board;
+		} else {
+			invalidInput();
+			std::cout << "Nothing to undo\n";
+		}
+		return;
 	} else if (s == "move") {
+		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
+		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
+			std::string extra;
+			if (input >> extra) { // This follows the assignment where to make a computer move you type move
+				invalidInput();
+				std::cout << "Extra arguments\n";
+				return;
+			}
+			processComputerTurns();
+			return;
+		}
+		
 		std::string moveFrom, moveTo;
 		
 		if (!(input >> moveFrom >> moveTo)) {
 			invalidInput();
+			std::cout << "Potentially missing arguments\n";
 			return;
 		} else if (!validMove(moveFrom, moveTo)) {
 			invalidInput();
+			std::cout << "Invalid move\n";
 			return;
 		}
 		
@@ -198,13 +304,16 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			// Check if a promotion piece was provided
 			if (!(input >> choice) || choice.length() != 1) {
 				invalidInput();
+				std::cout << "Promotion piece not provided\n";
 				return;
 			}
 
 			// Makes sure only valid pieces are accepted
+			// Instead of not Q, why not just K or P
 			promotion = choice[0];
 			if (promotion != 'Q' && promotion != 'R' && promotion != 'B' && promotion != 'N') {
 				invalidInput();
+				std::cout << "Only promotes to valid piece\n";
 				return;
 			}
 
@@ -213,51 +322,19 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 				promotion = promotion - 'A' + 'a';
 			}
 		}
-
+		
 		// Reject extra arguments after the piece name
 		std::string extra;
 		if (input >> extra) {
 			invalidInput();
+			std::cout << "Extra arguments\n";
 			return;
 		}
 
-		board.moveToSlot(moveFrom, moveTo, promotion);
-		std::cout << board;
-		whiteTurn = !whiteTurn;
-
-		bool check = board.kingInCheck(whiteTurn);
-		bool legalMoves = board.hasLegalMoves(whiteTurn);
-
-		// Checkmate, no legal moves and king is in check
-		if (!legalMoves && check) {
-			if (whiteTurn) {
-				std::cout << "Checkmate! Black wins!\n";
-				blackScore++;
-			} else {
-				std::cout << "Checkmate! White wins!\n";
-				whiteScore++;
-			}
-			gameOn = false;
-		}
-
-		// Stalemate, no legal moves but king is not in check
-		if (!legalMoves && !check) {
-			std::cout << "Stalemate!\n";
-			whiteScore += 0.5;
-			blackScore += 0.5;
-			gameOn = false;
-		}
-
-		// Normal check
-		if (legalMoves && check) {
-			if (whiteTurn) {
-				std::cout << "White is in check.\n";
-			} else {
-				std::cout << "Black is in check.\n";
-			}
-		}
+		executeTurnMove(moveFrom, moveTo, promotion);
 	} else {
 		invalidInput();
+		std::cout << "Resign or move\n";
 	}
 }
 
@@ -272,6 +349,7 @@ void GameManager::resignManager() {
 	}
 	gameOn = false;
 	board.resetBoard();
+	board.clearHistory();
 }
 
 // This function is responsible for printing when there are invalid inputs
@@ -282,6 +360,12 @@ void GameManager::invalidInput() const {
 
 // Constructor
 GameManager::GameManager() : whiteScore(0), blackScore(0), gameOn(false), setupOn(false), whiteTurn(true), startingWhite(true) {}
+
+void GameManager::printScore() const {
+	std::cout << "Final Score:\n";
+	std::cout << "White: " << whiteScore << '\n';
+	std::cout << "Black: " << blackScore << '\n';
+}
 
 void GameManager::printPrompt() const {
 	if (setupOn) {
@@ -310,17 +394,17 @@ void GameManager::runGame() {
 		std::string s; // This will hold one word at a time
 		
 		if (!(input >> s)) {
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // If somehow read fails
 		}
 		
 		if (setupOn) {
 			setupManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // We skip the rest if on setup mode
 		} else if (gameOn) {
 			gameOnManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue;
 		}
 
@@ -331,21 +415,24 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
+				board.clearHistory();
 				std::cout << board;
 			} else {
 				invalidInput();
+				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
 			}
+		} else if (s == "score") {
+			printScore();
 		} else {
 			invalidInput(); // This is a function so that it is easier to change the invalid message
+			std::cout << "setup, game, or score are valid commands\n";
 		}
 
-		printPrompt(); // COMMENT OUT this line if you hate the CLI
+		printPrompt();
 	}
 
 	// This prints when program ends
-	std::cout << "Final Score:\n";
-	std::cout << "White: " << whiteScore << '\n';
-	std::cout << "Black: " << blackScore << '\n';
+	printScore();
 }
 
 int main() {
