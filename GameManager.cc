@@ -81,6 +81,7 @@ bool GameManager::validGame(std::istringstream& input) {
 	return true;
 }
 
+// Creates player
 std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool isWhite) const {
 	if (spec == "human") {
 		return std::make_unique<HumanPlayer>(isWhite);
@@ -233,6 +234,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 		}
 	} else {
 		invalidInput();
+		std::cout << "+, -, =, reset, clear, print, and done are valid commands\n";
 	}
 }
 
@@ -352,6 +354,12 @@ void GameManager::invalidInput() const {
 // Constructor
 GameManager::GameManager() : whiteScore(0), blackScore(0), gameOn(false), setupOn(false), whiteTurn(true), startingWhite(true) {}
 
+void GameManager::printScore() const {
+	std::cout << "Final Score:\n";
+	std::cout << "White: " << whiteScore << '\n';
+	std::cout << "Black: " << blackScore << '\n';
+}
+
 void GameManager::printPrompt() const {
 	if (setupOn) {
 		std::cout << "Setup mode. Enter command:\n";
@@ -406,18 +414,18 @@ void GameManager::runGame() {
 				invalidInput();
 				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
 			}
+		} else if (s == "score") {
+			printScore();
 		} else {
 			invalidInput(); // This is a function so that it is easier to change the invalid message
-			std::cout << "Setup or game are valid commands\n";
+			std::cout << "setup, game, or score are valid commands\n";
 		}
 
 		printPrompt(); // COMMENT OUT this line if you hate the CLI
 	}
 
 	// This prints when program ends
-	std::cout << "Final Score:\n";
-	std::cout << "White: " << whiteScore << '\n';
-	std::cout << "Black: " << blackScore << '\n';
+	printScore();
 }
 
 int main() {

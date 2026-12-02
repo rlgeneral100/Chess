@@ -53,8 +53,7 @@ void ChessBoard::resetBoard() {
 }
 
 // Clears the entire board - Obviously duh
-// We may choose to implement it on grid or setupGrid
-// CURRENTLY for setupGrid, please consult rlgeneral100 before modifying
+// For setupGrid
 void ChessBoard::clearBoard() {
     for (int row = 0; row < 8; ++row) {
         for (int col = 0; col < 8; ++col) {

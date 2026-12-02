@@ -12,14 +12,14 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-#include <memory> // NEW
+#include <memory>
 #include "ChessBoard.h"
-#include "Player.h" // NEW
+#include "Player.h"
 
 class GameManager {
 	ChessBoard board;
-	std::unique_ptr<Player> whitePlayer; // NEW
-	std::unique_ptr<Player> blackPlayer; // NEW
+	std::unique_ptr<Player> whitePlayer;
+	std::unique_ptr<Player> blackPlayer;
 	double whiteScore, blackScore; // Changed this to double because draws give half a point
 	// Should those variables be static
 	bool gameOn; // Is game on or over
@@ -28,16 +28,16 @@ class GameManager {
 	bool startingWhite; /* This variable can be to keep track of which colour starts a new game, 
 						because custom positions can have black to move first instead of white.
 						whiteTurn will still work it just tracks who moves during a game.*/
-	// Some of the following may be public candidates
-	/*static?*/ bool validPiece(const std::string& piece) const; // This could be static
-	/*static?*/ bool validPos(const std::string& pos) const;
+	bool validPiece(const std::string& piece) const; // This could be static
+	bool validPos(const std::string& pos) const;
 	bool validGame(std::istringstream& input);
 	bool validMove(const std::string& moveFrom, const std::string& moveTo);
 	
-	std::unique_ptr<Player> createPlayer(const std::string& spec, bool isWhite) const; //NEW
-	void executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion); //NEW
+	std::unique_ptr<Player> createPlayer(const std::string& spec, bool isWhite) const;
+	void executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion);
 	void processComputerTurns();
 	
+	void printScore() const;
 	void printPrompt() const;
 	void setupManager(const std::string& s, std::istringstream& input); // Controls altered setup commands
 	void gameOnManager(const std::string&s, std::istringstream& input); // Sets up ChessBoard for a new game
