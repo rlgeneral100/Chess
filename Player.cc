@@ -49,6 +49,7 @@ namespace {
     }
 
     // Only seed once per thread so we don't reseed every time a move is picked
+	// Could use std::random but saw mt199937 is more consistent
     std::mt19937& getRandomEngine() {
         thread_local std::mt19937 randomEngine{std::random_device{}()};
         return randomEngine;

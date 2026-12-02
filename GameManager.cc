@@ -380,7 +380,7 @@ void GameManager::printPrompt() const {
 // Loops as long as game is running
 void GameManager::runGame() {
 	std::string gameInput;
-	printPrompt(); // COMMENT OUT this line if you hate the CLI
+	printPrompt();
 
 	while (true) {
 		if (!std::getline(std::cin, gameInput)) {
