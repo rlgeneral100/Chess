@@ -220,7 +220,13 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 	} else if (s == "print") { // This is a custom feature
 		board.drawSetup();
 	} else if (s == "done") { // Exists setup mode
-		setupOn = false;
+		if (!board.isValidSetup()) {
+			invalidInput();
+			std::cout << "Cannot leave setup: board must have 1 white king, 1 black king, "
+			             "no pawns on row 1 or 8, and neither king in check.\n";
+		} else {
+			setupOn = false;
+		}
 	} else {
 		invalidInput();
 	}

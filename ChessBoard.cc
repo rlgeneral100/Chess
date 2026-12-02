@@ -656,3 +656,41 @@ bool ChessBoard::hasLegalMoves(bool isWhite) const {
     // No legal moves
     return false;
 }
+
+bool ChessBoard::isValidSetup() const {
+	int whiteKings = 0;
+	int blackKings = 0;
+	Coordinate whiteKingPos{-1, -1};
+	Coordinate blackKingPos{-1, -1};
+
+	for (int row = 0; row < 8; ++row) {
+		for (int col = 0; col < 8; ++col) {
+			char piece = setupGrid[row][col];
+			if (piece == 'K') {
+				++whiteKings;
+				whiteKingPos = {row, col};
+			} else if (piece == 'k') {
+				++blackKings;
+				blackKingPos = {row, col};
+			} else if ((piece == 'P' || piece == 'p') && (row == 0 || row == 7)) {
+				return false;
+			}
+		}
+	}
+
+	if (whiteKings != 1 || blackKings != 1) {
+		return false;
+	}
+
+	// Temporarily mirror setupGrid onto grid so existing inCheck() logic can evaluate it
+	char savedGrid[8][8];
+	copyGrid(grid, savedGrid);
+	copyGrid(setupGrid, const_cast<char (&)[8][8]>(grid));
+
+	bool whiteInCheck = inCheck(whiteKingPos, whiteKingPos, 'K');
+	bool blackInCheck = inCheck(blackKingPos, blackKingPos, 'k');
+
+	copyGrid(savedGrid, const_cast<char (&)[8][8]>(grid));
+
+	return !whiteInCheck && !blackInCheck;
+}

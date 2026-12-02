@@ -78,6 +78,7 @@ public:
 	bool isLegalMove(const std::string& moveFrom, const std::string& moveTo, bool whiteTurn) const;
 	bool kingInCheck(bool white) const;
 	bool hasLegalMoves(bool white) const;
+	bool isValidSetup() const;
 };
 
 #endif
