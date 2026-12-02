@@ -3,29 +3,10 @@
 
 #include <iostream>
 #include <string>
-#include <vector>
 
 struct Coordinate { // Stores coordinate
 	int row;
 	int col;
-};
-
-// Snapshots pre-move board & rule state so a move can be reversed deterministically
-struct UndoInfo {
-	Coordinate from{};          // Starting square of the moved piece
-	Coordinate to{};            // Destination square of the moved piece
-	char movedPiece = '_';      // Piece on `from` before moving (kept as pawn even on promotion)
-	char capturedPiece = '_';   // Piece captured on `to`, or victim pawn on en passant
-	char promotion = '\0';      // Promoted piece char if promotion occurred, otherwise '\0'
-
-	bool isEnPassant = false;   // True if this move captured via en passant
-	bool isCastling = false;    // True if this move was a king-side or queen-side castle
-	int rookFromCol = -1;       // Original rook column during castling
-	int rookToCol = -1;         // Post-castle rook column during castling
-
-	bool prevCastleKingSide[2]{true, true};   // Saved castling flags [0]=white, [1]=black
-	bool prevCastleQueenSide[2]{true, true};  // Saved queen-side castling flags
-	bool prevEnPassant[8][8]{};               // Saved en passant eligibility grid before move
 };
 
 class ChessBoard {
@@ -39,14 +20,11 @@ class ChessBoard {
         {'_', '_', '_', '_', '_', '_', '_', '_'}, // 6 (row 2)
         {'_', '_', '_', '_', '_', '_', '_', '_'}, // 5 (row 3)
         {'_', '_', '_', '_', '_', '_', '_', '_'}, // 4 (row 4)
-        {'_', '_', '_', '_', '_', '_', '_', '_'}, // 5 (row 5)
+        {'_', '_', '_', '_', '_', '_', '_', '_'}, // 3 (row 5)
         {'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'}, // 2 (row 6)
         {'R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'}  // 1 (row 7) - White pieces
 		// a   b    c    d    e    f    g    h
     };
-
-	// LIFO move history stack; back() is always the most recent move
-	std::vector<UndoInfo> history;
 
 	// Internal coordinate & grid helpers
 	// This will convert coordinates from a4, c3, etc to numerical [x][y]
@@ -54,8 +32,6 @@ class ChessBoard {
 	// This does the exact opposite of convertCoordinate
 	std::string convertToString(int row, int col) const;
 	void copyGrid(const char (&src)[8][8], char (&dst)[8][8]);
-	// Copies an 8x8 bool grid (used to save and restore enPassant state)
-	void copyBoolGrid(const bool (&src)[8][8], bool (&dst)[8][8]);
 	static int my_abs(int x);
 
 	// Piece geometry & validation helpers
@@ -96,11 +72,6 @@ public:
 	char getSlot(const std::string& input) const; // input can be a4, c3, etc...
 	void moveToSlot(const std::string& init, const std::string& dest, char promotion = '\0'); // Move a piece from initial coordinates to destination coordinates
 	// Added a promotion argument where the default value is null, so normal moves still work
-
-	// Reverts the most recent move on the board; returns false if history is empty
-	bool undoMove();
-	// Clears stored undo entries (call on new game or board reset)
-	void clearHistory();
 
 	// Move pipeline entry point
 	bool boardSideChecks(const std::string& moveFrom, const std::string& moveTo, char piece) const;

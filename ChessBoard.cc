@@ -61,7 +61,6 @@ void ChessBoard::clearBoard() {
             setupGrid[row][col] = '_';
         }
     }
-	history.clear();
 }
 
 // Just returns setupGrid to original normal chess
@@ -107,20 +106,6 @@ char ChessBoard::getSlot(const std::string& input) const {
 	return grid[curr.row][curr.col];
 }
 
-// Copies one bool grid into another - passes by reference
-void ChessBoard::copyBoolGrid(const bool (&src)[8][8], bool (&dst)[8][8]) {
-    for (int row = 0; row < 8; ++row) {
-        for (int col = 0; col < 8; ++col) {
-            dst[row][col] = src[row][col];
-        }
-    }
-}
-
-// Discards all saved moves so stale history cannot be undone across games
-void ChessBoard::clearHistory() {
-    history.clear();
-}
-
 // Move a piece from coordinates A to B
 void ChessBoard::moveToSlot(const std::string& init, const std::string& dest, char promotion) { // Added promotion argument
 	if (init == dest) {
@@ -131,43 +116,11 @@ void ChessBoard::moveToSlot(const std::string& init, const std::string& dest, ch
     Coordinate destination = convertCoordinate(dest);
 	char piece = grid[origin.row][origin.col];
 
-	// Detect special moves before mutating grid or resetting enPassant
-	bool isEnPassant = enPassantCheck(origin, destination, piece);
-	bool isCastling = ((piece == 'K' || piece == 'k') &&
-	                   origin.row == destination.row &&
-	                   my_abs(destination.col - origin.col) == 2);
-
-	// Snapshot pre-move state onto the undo stack before overwriting anything
-	UndoInfo undo;
-	undo.from = origin;
-	undo.to = destination;
-	undo.movedPiece = piece;
-	// En passant captures the pawn on [origin.row][destination.col], not destination
-	undo.capturedPiece = isEnPassant ? grid[origin.row][destination.col]
-	                               : grid[destination.row][destination.col];
-	undo.promotion = promotion;
-	undo.isEnPassant = isEnPassant;
-	undo.isCastling = isCastling;
-	if (isCastling) {
-		if (destination.col == 6) {
-			undo.rookFromCol = 7;
-			undo.rookToCol = 5;
-		} else {
-			undo.rookFromCol = 0;
-			undo.rookToCol = 3;
-		}
-	}
-	undo.prevCastleKingSide[0] = castleKingSide[0];
-	undo.prevCastleKingSide[1] = castleKingSide[1];
-	undo.prevCastleQueenSide[0] = castleQueenSide[0];
-	undo.prevCastleQueenSide[1] = castleQueenSide[1];
-	copyBoolGrid(enPassant, undo.prevEnPassant);
-	history.push_back(undo);
-
 	// Keeps track of the captured piece before changing the destination
 	char captured = grid[destination.row][destination.col];
 
 	// This has to come before the original and destination square override because the check requires the destination square to be empty
+	bool isEnPassant = enPassantCheck(origin, destination, piece);
 	grid[origin.row][origin.col] = '_';
 	grid[destination.row][destination.col] = piece;
 
@@ -215,42 +168,6 @@ void ChessBoard::moveToSlot(const std::string& init, const std::string& dest, ch
 	if ((piece == 'P' || piece == 'p') && origin.col == destination.col && my_abs(destination.row - origin.row) == 2) {
 		enPassant[destination.row][destination.col] = true;
 	}
-}
-
-// Reverts the last move applied via moveToSlot; returns false if nothing to undo
-bool ChessBoard::undoMove() {
-	if (history.empty()) {
-		return false;
-	}
-
-	UndoInfo undo = history.back();
-	history.pop_back();
-
-	// Put the original piece back on its starting square (reverts promotion automatically)
-	grid[undo.from.row][undo.from.col] = undo.movedPiece;
-
-	// Restore captured piece to its actual pre-move square
-	if (undo.isEnPassant) {
-		grid[undo.to.row][undo.to.col] = '_';
-		grid[undo.from.row][undo.to.col] = undo.capturedPiece;
-	} else {
-		grid[undo.to.row][undo.to.col] = undo.capturedPiece;
-	}
-
-	// Move the castled rook back to its starting corner and clear its post-castle square
-	if (undo.isCastling) {
-		grid[undo.from.row][undo.rookFromCol] = grid[undo.from.row][undo.rookToCol];
-		grid[undo.from.row][undo.rookToCol] = '_';
-	}
-
-	// Restore castling rights and en passant state from before the move
-	castleKingSide[0] = undo.prevCastleKingSide[0];
-	castleKingSide[1] = undo.prevCastleKingSide[1];
-	castleQueenSide[0] = undo.prevCastleQueenSide[0];
-	castleQueenSide[1] = undo.prevCastleQueenSide[1];
-	copyBoolGrid(undo.prevEnPassant, enPassant);
-
-	return true;
 }
 
 // Idk if we can use <cmath> so just implemented my own abs
