@@ -90,7 +90,7 @@ std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool 
 
 void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
 	board.moveToSlot(moveFrom, moveTo, promotion);
-	std::cout << board;
+	std::cout << '\n' << board << '\n';
 	whiteTurn = !whiteTurn;
 	bool check = board.kingInCheck(whiteTurn);
 	bool legalMoves = board.hasLegalMoves(whiteTurn);
@@ -379,7 +379,14 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
-				std::cout << board;
+				std::cout << '\n' << board << '\n';
+				// Make sure the game doesn't start in a stalemate if there is a custom position
+				if (!board.hasLegalMoves(whiteTurn)) {
+					std::cout << "Stalemate!\n";
+					whiteScore += 0.5;
+					blackScore += 0.5;
+					gameOn = false;
+				}
 			} else {
 				invalidInput();
 				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";

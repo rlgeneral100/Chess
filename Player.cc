@@ -133,19 +133,18 @@ int ComputerPlayer::getLevel() const {
     return level;
 }
 
-int ComputerPlayer::getPieceImportance(char piece) {
-    if (piece == '_') {
-        return 0;
+int ComputerPlayer::getPieceImportance(char piece) { // Changed the piece values to be the actual chess ones
+    if (piece == 'P' || piece == 'p') {
+        return 1;
     }
-    char upper = (piece >= 'a' && piece <= 'z')
-        ? static_cast<char>(piece - 'a' + 'A')
-        : piece;
-
-    for (std::size_t i = 0; i < pieceValue.size(); ++i) {
-        if (pieceValue[i] == upper) {
-            // Higher score for pieces earlier in pieceValue ("KQRNBP")
-            return static_cast<int>(pieceValue.size() - i);
-        }
+    if (piece == 'N' || piece == 'n' || piece == 'B' || piece == 'b') {
+        return 3;
+    }
+    if (piece == 'R' || piece == 'r') {
+        return 5;
+    }
+    if (piece == 'Q' || piece == 'q') {
+        return 9;
     }
     return 0;
 }
@@ -265,21 +264,27 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         return formatMove(pickRandomMove(legalMoves));
     }
 
-    std::vector<Move> captureMoves;
-    std::vector<Move> safeMoves;
-    std::vector<Move> safeCaptureMoves;
-    std::vector<Move> fairCaptureMoves;
+    // captureMoves and safeCaptureMoves have been replaced by attackingMoves and safeAttackingMoves
+    // Respectively to include checks as well
+    std::vector<Move> safeMoves, fairCaptureMoves, attackingMoves, safeAttackingMoves, rescueMoves;
+    int bestRescueValue = 0;
 
     for (const Move& move : legalMoves) {
         bool capture = isCaptureMove(board, move, isWhite);
         bool safe = (level >= 3) ? isPieceSafeAfterMove(board, move, isWhite) : true;
 
-        if (capture) {
-            captureMoves.push_back(move);
-            if (safe) {
-                safeCaptureMoves.push_back(move);
-            }
+        ChessBoard testBoard = board;
+        testBoard.moveToSlot(move.from, move.to, move.promotion);
+        bool check = testBoard.kingInCheck(!isWhite);
 
+        if (capture || check) {
+            attackingMoves.push_back(move);
+            if (safe) {
+                safeAttackingMoves.push_back(move);
+            }
+        }
+
+        if (capture) {
             char movingPiece = (move.promotion != '\0') ? move.promotion : board.getSlot(move.from);
             char capturedPiece = getCapturedPieceChar(board, move, isWhite);
             int movingValue = getPieceImportance(movingPiece);
@@ -294,42 +299,59 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         if (level >= 3 && safe) {
             safeMoves.push_back(move);
         }
+
+        // Prioritize saving the most valuable threatened piece
+        if (level >= 3 && safe && isSquareAttackedByEnemy(board, move.from)) {
+            int rescueValue = getPieceImportance(board.getSlot(move.from));
+
+            if (rescueValue > bestRescueValue) {
+                rescueMoves.clear();
+                bestRescueValue = rescueValue;
+            }
+
+            if (rescueValue == bestRescueValue) {
+                rescueMoves.push_back(move);
+            }
+        }
     }
 
-    // Level 2: prefers captures
+    // Level 2: Prefers captures or checks
     if (level == 2) {
-        if (!captureMoves.empty()) {
-            return formatMove(pickRandomMove(captureMoves));
+        if (!attackingMoves.empty()) {
+            return formatMove(pickRandomMove(attackingMoves));
         }
         return formatMove(pickRandomMove(legalMoves));
     }
 
-    // Level 3: prefers captures and avoids capture
+    // Level 3: Prefers avoiding capture or captures or checks
     if (level == 3) {
-        if (!safeCaptureMoves.empty()) {
-            return formatMove(pickRandomMove(safeCaptureMoves));
+        if (!rescueMoves.empty()) {
+            return formatMove(pickRandomMove(rescueMoves));
+        }
+        if (!safeAttackingMoves.empty()) {
+            return formatMove(pickRandomMove(safeAttackingMoves));
         }
         if (!safeMoves.empty()) {
             return formatMove(pickRandomMove(safeMoves));
         }
-        if (!captureMoves.empty()) {
-            return formatMove(pickRandomMove(captureMoves));
+        if (!attackingMoves.empty()) {
+            return formatMove(pickRandomMove(attackingMoves));
         }
         return formatMove(pickRandomMove(legalMoves));
     }
 
-    // Level 4+: prefers fair captures, then safe captures, then safe moves, then any capture
+    // Level 4+: Prefers fair captures, then safe captures/checks, then safe moves, then any capture or check
     if (!fairCaptureMoves.empty()) {
         return formatMove(pickRandomMove(fairCaptureMoves));
     }
-    if (!safeCaptureMoves.empty()) {
-        return formatMove(pickRandomMove(safeCaptureMoves));
+    if (!safeAttackingMoves.empty()) {
+        return formatMove(pickRandomMove(safeAttackingMoves));
     }
     if (!safeMoves.empty()) {
         return formatMove(pickRandomMove(safeMoves));
     }
-    if (!captureMoves.empty()) {
-        return formatMove(pickRandomMove(captureMoves));
+    if (!attackingMoves.empty()) {
+        return formatMove(pickRandomMove(attackingMoves));
     }
     return formatMove(pickRandomMove(legalMoves));
 }
