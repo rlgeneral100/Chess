@@ -14,7 +14,7 @@ void ChessBoard::copyGrid(const char (&src)[8][8], char (&dst)[8][8]) {
 // Constructor
 ChessBoard::ChessBoard() {
     copyGrid(originGrid, setupGrid);
-	copyGrid(setupGrid, grid);
+	resetBoard();
 }
 
 // Overrides << operator to display the board
@@ -767,12 +767,12 @@ bool ChessBoard::isValidSetup() {
 	// Temporarily mirror setupGrid onto grid so existing inCheck() logic can evaluate it
 	char savedGrid[8][8];
 	copyGrid(grid, savedGrid);
-	copyGrid(setupGrid, const_cast<char (&)[8][8]>(grid));
+	copyGrid(setupGrid, grid);
 
 	bool whiteInCheck = inCheck(whiteKingPos, whiteKingPos, 'K');
 	bool blackInCheck = inCheck(blackKingPos, blackKingPos, 'k');
 
-	copyGrid(savedGrid, const_cast<char (&)[8][8]>(grid));
+	copyGrid(savedGrid, grid);
 
 	return !whiteInCheck && !blackInCheck;
 }

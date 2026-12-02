@@ -92,7 +92,7 @@ std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool 
 
 void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
 	board.moveToSlot(moveFrom, moveTo, promotion);
-	std::cout << board;
+	std::cout << '\n' << board << '\n';
 	whiteTurn = !whiteTurn;
 	bool check = board.kingInCheck(whiteTurn);
 	bool legalMoves = board.hasLegalMoves(whiteTurn);
@@ -265,7 +265,7 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		if (board.undoMove()) {
 			whiteTurn = !whiteTurn;
 			gameOn = true; // Re-enable play if undoing from a checkmate/stalemate end state
-			std::cout << board;
+			std::cout << '\n' << board << '\n';
 		} else {
 			invalidInput();
 			std::cout << "Nothing to undo\n";
@@ -416,7 +416,13 @@ void GameManager::runGame() {
 				whiteTurn = startingWhite;
 				board.resetBoard();
 				board.clearHistory();
-				std::cout << board;
+				std::cout << '\n' << board << '\n';
+				if (!board.hasLegalMoves(whiteTurn)) {
+					std::cout << "Stalemate!\n";
+					whiteScore += 0.5;
+					blackScore += 0.5;
+					gameOn = false;
+				}
 			} else {
 				invalidInput();
 				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
