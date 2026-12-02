@@ -293,7 +293,6 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			}
 		}
 		
-		// ====================================================================================================
 		// Reject extra arguments after the piece name
 		std::string extra;
 		if (input >> extra) {
@@ -320,10 +319,6 @@ void GameManager::resignManager() {
 	}
 	gameOn = false;
 	board.resetBoard();
-<<<<<<< HEAD
-=======
-	board.clearHistory();
->>>>>>> 393360501729499dd7dd8190749b48a1d26dd8c9
 }
 
 // This function is responsible for printing when there are invalid inputs
@@ -383,8 +378,6 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
-<<<<<<< HEAD
-=======
 				std::cout << '\n' << board << '\n';
 				// Make sure the game doesn't start in a stalemate if there is a custom position
 				if (!board.hasLegalMoves(whiteTurn)) {
@@ -393,8 +386,6 @@ void GameManager::runGame() {
 					blackScore += 0.5;
 					gameOn = false;
 				}
-				board.clearHistory();
->>>>>>> 393360501729499dd7dd8190749b48a1d26dd8c9
 				std::cout << board;
 			} else {
 				invalidInput();
