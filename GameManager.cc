@@ -176,6 +176,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
         }
 		if (!validPiece(piece) || !validPos(pos)) {
 			invalidInput();
+			std::cout << "Not a valid piece or not valid position\n";
 			return;
 		}
 		
@@ -191,6 +192,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
         }
 		if (!validPos(pos)) {
 			invalidInput();
+			std::cout << "Enter a valid postion\n";
 			return;
 		}
 		
@@ -210,6 +212,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 			startingWhite = false;
 		} else {
 			invalidInput();
+			std::cout << "Invalid colour\n";
 		}
 	} else if (s == "reset") { // This is a custom feature, not required
 		board.resetSetup();
@@ -244,6 +247,7 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			std::string extra;
 			if (input >> extra) { // This follows the assignment where to make a computer move you type move
 				invalidInput();
+				std::cout << "Extra arguments\n";
 				return;
 			}
 			processComputerTurns();
@@ -254,9 +258,11 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		
 		if (!(input >> moveFrom >> moveTo)) {
 			invalidInput();
+			std::cout << "Potentially missing arguments\n";
 			return;
 		} else if (!validMove(moveFrom, moveTo)) {
 			invalidInput();
+			std::cout << "Invalid move\n";
 			return;
 		}
 		
@@ -268,13 +274,16 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			// Check if a promotion piece was provided
 			if (!(input >> choice) || choice.length() != 1) {
 				invalidInput();
+				std::cout << "Promotion piece not provided\n";
 				return;
 			}
 
 			// Makes sure only valid pieces are accepted
+			// Instead of not Q, why not just K or P
 			promotion = choice[0];
 			if (promotion != 'Q' && promotion != 'R' && promotion != 'B' && promotion != 'N') {
 				invalidInput();
+				std::cout << "Only promotes to valid piece\n";
 				return;
 			}
 
@@ -283,7 +292,8 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 				promotion = promotion - 'A' + 'a';
 			}
 		}
-
+		
+		// ====================================================================================================
 		// Reject extra arguments after the piece name
 		std::string extra;
 		if (input >> extra) {
