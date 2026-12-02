@@ -63,6 +63,7 @@ bool GameManager::validGame(std::istringstream& input) {
 		return false;
 	}
 	
+	// Valid command check
 	auto isValidSpec = [](const std::string& s) {
 		return	s == "human" ||
 			s == "computer1" ||
