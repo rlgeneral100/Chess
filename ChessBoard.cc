@@ -53,8 +53,7 @@ void ChessBoard::resetBoard() {
 }
 
 // Clears the entire board - Obviously duh
-// We may choose to implement it on grid or setupGrid
-// CURRENTLY for setupGrid, please consult rlgeneral100 before modifying
+// For setupGrid
 void ChessBoard::clearBoard() {
     for (int row = 0; row < 8; ++row) {
         for (int col = 0; col < 8; ++col) {
@@ -168,6 +167,42 @@ void ChessBoard::moveToSlot(const std::string& init, const std::string& dest, ch
 	if ((piece == 'P' || piece == 'p') && origin.col == destination.col && my_abs(destination.row - origin.row) == 2) {
 		enPassant[destination.row][destination.col] = true;
 	}
+}
+
+// Reverts the last move applied via moveToSlot; returns false if nothing to undo
+bool ChessBoard::undoMove() {
+	if (history.empty()) {
+		return false;
+	}
+
+	UndoInfo undo = history.back();
+	history.pop_back();
+
+	// Put the original piece back on its starting square (reverts promotion)
+	grid[undo.from.row][undo.from.col] = undo.movedPiece;
+
+	// Restore captured piece to its actual pre-move square
+	if (undo.isEnPassant) {
+		grid[undo.to.row][undo.to.col] = '_';
+		grid[undo.from.row][undo.to.col] = undo.capturedPiece;
+	} else {
+		grid[undo.to.row][undo.to.col] = undo.capturedPiece;
+	}
+
+	// Move the castled rook back to its starting corner and clear its post-castle square
+	if (undo.isCastling) {
+		grid[undo.from.row][undo.rookFromCol] = grid[undo.from.row][undo.rookToCol];
+		grid[undo.from.row][undo.rookToCol] = '_';
+	}
+
+	// Restore castling rights and en passant state from before the move
+	castleKingSide[0] = undo.prevCastleKingSide[0];
+	castleKingSide[1] = undo.prevCastleKingSide[1];
+	castleQueenSide[0] = undo.prevCastleQueenSide[0];
+	castleQueenSide[1] = undo.prevCastleQueenSide[1];
+	copyBoolGrid(undo.prevEnPassant, enPassant);
+
+	return true;
 }
 
 // Idk if we can use <cmath> so just implemented my own abs
@@ -685,7 +720,7 @@ bool ChessBoard::isValidSetup() {
 	// Temporarily mirror setupGrid onto grid so existing inCheck() logic can evaluate it
 	char savedGrid[8][8];
 	copyGrid(grid, savedGrid);
-	copyGrid(savedGrid, grid); // isValidSetup is no longer const anymore so grid can be used directly
+	copyGrid(setupGrid, grid);
 
 	bool whiteInCheck = inCheck(whiteKingPos, whiteKingPos, 'K');
 	bool blackInCheck = inCheck(blackKingPos, blackKingPos, 'k');

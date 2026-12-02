@@ -63,6 +63,7 @@ bool GameManager::validGame(std::istringstream& input) {
 		return false;
 	}
 	
+	// Valid command check
 	auto isValidSpec = [](const std::string& s) {
 		return	s == "human" ||
 			s == "computer1" ||
@@ -80,6 +81,7 @@ bool GameManager::validGame(std::istringstream& input) {
 	return true;
 }
 
+// Creates player
 std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool isWhite) const {
 	if (spec == "human") {
 		return std::make_unique<HumanPlayer>(isWhite);
@@ -123,16 +125,22 @@ void GameManager::executeTurnMove(const std::string& moveFrom, const std::string
 	}
 }
 
+// Queries the active computer player for a move, parses the returned move string, and executes it
 void GameManager::processComputerTurns() {
+	// Grab whoever's turn it is and make sure they're actually an AI
 	Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
 	if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
 		return;
 	}
+
+	// Ask the AI to pick a move on the current board (empty string means no legal moves left)
 	auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
 	std::string moveStr = cpu->sendMove(board);
 	if (moveStr.empty()) {
 		return;
 	}
+
+	// Parse the move string ("from to" and optional promotion piece like "Q")
 	std::istringstream moveStream(moveStr);
 	std::string from, to, promoStr;
 	if (!(moveStream >> from >> to)) {
@@ -142,6 +150,8 @@ void GameManager::processComputerTurns() {
 	if (moveStream >> promoStr && !promoStr.empty()) {
 		promotion = promoStr[0];
 	}
+
+	// Apply the move to the board, flip turns, and check for check/checkmate/stalemate
 	executeTurnMove(from, to, promotion);
 }
 
@@ -232,6 +242,7 @@ void GameManager::setupManager(const std::string& s, std::istringstream& input) 
 		}
 	} else {
 		invalidInput();
+		std::cout << "+, -, =, reset, clear, print, and done are valid commands\n";
 	}
 }
 
@@ -319,6 +330,7 @@ void GameManager::resignManager() {
 	}
 	gameOn = false;
 	board.resetBoard();
+	board.clearHistory();
 }
 
 // This function is responsible for printing when there are invalid inputs
@@ -329,6 +341,12 @@ void GameManager::invalidInput() const {
 
 // Constructor
 GameManager::GameManager() : whiteScore(0), blackScore(0), gameOn(false), setupOn(false), whiteTurn(true), startingWhite(true) {}
+
+void GameManager::printScore() const {
+	std::cout << "Final Score:\n";
+	std::cout << "White: " << whiteScore << '\n';
+	std::cout << "Black: " << blackScore << '\n';
+}
 
 void GameManager::printPrompt() const {
 	if (setupOn) {
@@ -343,7 +361,7 @@ void GameManager::printPrompt() const {
 // Loops as long as game is running
 void GameManager::runGame() {
 	std::string gameInput;
-	printPrompt(); // COMMENT OUT this line if you hate the CLI
+	printPrompt();
 
 	while (true) {
 		if (!std::getline(std::cin, gameInput)) {
@@ -357,17 +375,17 @@ void GameManager::runGame() {
 		std::string s; // This will hold one word at a time
 		
 		if (!(input >> s)) {
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // If somehow read fails
 		}
 		
 		if (setupOn) {
 			setupManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // We skip the rest if on setup mode
 		} else if (gameOn) {
 			gameOnManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue;
 		}
 
@@ -378,6 +396,7 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
+				board.clearHistory();
 				std::cout << '\n' << board << '\n';
 				// Make sure the game doesn't start in a stalemate if there is a custom position
 				if (!board.hasLegalMoves(whiteTurn)) {
@@ -386,23 +405,22 @@ void GameManager::runGame() {
 					blackScore += 0.5;
 					gameOn = false;
 				}
-				std::cout << board;
 			} else {
 				invalidInput();
 				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
 			}
+		} else if (s == "score") {
+			printScore();
 		} else {
 			invalidInput(); // This is a function so that it is easier to change the invalid message
-			std::cout << "Setup or game are valid commands\n";
+			std::cout << "setup, game, or score are valid commands\n";
 		}
 
-		printPrompt(); // COMMENT OUT this line if you hate the CLI
+		printPrompt();
 	}
 
 	// This prints when program ends
-	std::cout << "Final Score:\n";
-	std::cout << "White: " << whiteScore << '\n';
-	std::cout << "Black: " << blackScore << '\n';
+	printScore();
 }
 
 int main() {

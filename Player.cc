@@ -5,94 +5,111 @@
 #include <string_view>
 
 namespace {
-    constexpr std::string_view kFiles = "abcdefgh";
-    constexpr std::string_view kRanks = "87654321";
-    constexpr char kPromotionPieces[4] = {'Q', 'R', 'B', 'N'};
+    constexpr std::string_view boardFiles = "abcdefgh";
+    constexpr std::string_view boardRanks = "87654321";
+    constexpr char promotionChoices[4] = {'Q', 'R', 'B', 'N'};
 
-    bool isOwnPiece(char piece, bool whiteSide) {
-        if (piece == '_') {
+    // Checks if pieceChar belongs to the current side (uppercase = white, lowercase = black)
+    bool isOwnPiece(char pieceChar, bool whiteSide) {
+        if (pieceChar == '_') {
             return false;
         }
-        return whiteSide ? (piece >= 'A' && piece <= 'Z')
-                         : (piece >= 'a' && piece <= 'z');
+        return whiteSide ? (pieceChar >= 'A' && pieceChar <= 'Z')
+                         : (pieceChar >= 'a' && pieceChar <= 'z');
     }
 
-    bool isEnemyPiece(char piece, bool whiteSide) {
-        if (piece == '_') {
+    // Opposite of isOwnPiece
+    bool isEnemyPiece(char pieceChar, bool whiteSide) {
+        if (pieceChar == '_') {
             return false;
         }
-        return whiteSide ? (piece >= 'a' && piece <= 'z')
-                         : (piece >= 'A' && piece <= 'Z');
+        return whiteSide ? (pieceChar >= 'a' && pieceChar <= 'z')
+                         : (pieceChar >= 'A' && pieceChar <= 'Z');
     }
 
-    bool isPromotionRank(char piece, std::string_view toCoord, bool whiteSide) {
-        if (toCoord.size() < 2) {
+    // White pawns promote on rank 8, black pawns on rank 1
+    bool isPromotionSquare(char pieceChar, std::string_view destSquare, bool whiteSide) {
+        if (destSquare.size() < 2) {
             return false;
         }
-        return (whiteSide && piece == 'P' && toCoord[1] == '8') ||
-               (!whiteSide && piece == 'p' && toCoord[1] == '1');
+        return (whiteSide && pieceChar == 'P' && destSquare[1] == '8') ||
+               (!whiteSide && pieceChar == 'p' && destSquare[1] == '1');
     }
 
-    char formatPromotionChar(char promo, bool whiteSide) {
+    // Makes sure promotion char matches white (uppercase) or black (lowercase)
+    char formatPromotionChar(char promoChar, bool whiteSide) {
         if (whiteSide) {
-            return (promo >= 'a' && promo <= 'z') ? static_cast<char>(promo - 'a' + 'A') : promo;
+            return (promoChar >= 'a' && promoChar <= 'z')
+                ? static_cast<char>(promoChar - 'a' + 'A')
+                : promoChar;
         }
-        return (promo >= 'A' && promo <= 'Z') ? static_cast<char>(promo - 'A' + 'a') : promo;
+        return (promoChar >= 'A' && promoChar <= 'Z')
+            ? static_cast<char>(promoChar - 'A' + 'a')
+            : promoChar;
     }
 
-    std::mt19937& getRng() {
-        thread_local std::mt19937 rng{std::random_device{}()};
-        return rng;
+    // Only seed once per thread so we don't reseed every time a move is picked
+    // Could use std::random but saw mt19937 is more consistent
+    std::mt19937& getRandomEngine() {
+        thread_local std::mt19937 randomEngine{std::random_device{}()};
+        return randomEngine;
     }
 
-    const Move& pickRandomMove(const std::vector<Move>& candidates) {
-        std::uniform_int_distribution<std::size_t> dist(0, candidates.size() - 1);
-        return candidates[dist(getRng())];
+    const Move& pickRandomMove(const std::vector<Move>& candidateMoves) {
+        std::uniform_int_distribution<std::size_t> indexDist(0, candidateMoves.size() - 1);
+        return candidateMoves[indexDist(getRandomEngine())];
     }
 
-    bool isCaptureMove(const ChessBoard& board, const Move& move, bool isWhite) {
-        char piece = board.getSlot(move.from);
-        char target = board.getSlot(move.to);
+    bool isCaptureMove(const ChessBoard& currentBoard, const Move& candidateMove, bool isWhite) {
+        char movingPiece = currentBoard.getSlot(candidateMove.from);
+        char targetPiece = currentBoard.getSlot(candidateMove.to);
 
-        if (isEnemyPiece(target, isWhite)) {
+        if (isEnemyPiece(targetPiece, isWhite)) {
             return true;
         }
-        // Diagonal pawn move onto an empty square corresponds to en passant
-        if ((piece == 'P' || piece == 'p') && move.from[0] != move.to[0] && target == '_') {
+        // En passant lands on an empty '_' square diagonally from the pawn
+        if ((movingPiece == 'P' || movingPiece == 'p') &&
+            candidateMove.from[0] != candidateMove.to[0] &&
+            targetPiece == '_') {
             return true;
         }
         return false;
     }
 
-    char getCapturedPieceChar(const ChessBoard& board, const Move& move, bool isWhite) {
-        char target = board.getSlot(move.to);
-        if (isEnemyPiece(target, isWhite)) {
-            return target;
+    char getCapturedPieceChar(const ChessBoard& currentBoard, const Move& candidateMove, bool isWhite) {
+        char targetPiece = currentBoard.getSlot(candidateMove.to);
+        if (isEnemyPiece(targetPiece, isWhite)) {
+            return targetPiece;
         }
-        char piece = board.getSlot(move.from);
-        if ((piece == 'P' || piece == 'p') && move.from[0] != move.to[0] && target == '_') {
-            std::string epSquare{move.to[0], move.from[1]};
-            return board.getSlot(epSquare);
+        // For en passant the actual captured pawn is on dest file + starting rank, not dest square
+        char movingPiece = currentBoard.getSlot(candidateMove.from);
+        if ((movingPiece == 'P' || movingPiece == 'p') &&
+            candidateMove.from[0] != candidateMove.to[0] &&
+            targetPiece == '_') {
+            std::string epSquare{candidateMove.to[0], candidateMove.from[1]};
+            return currentBoard.getSlot(epSquare);
         }
         return '_';
     }
 
-    bool isPieceSafeAfterMove(const ChessBoard& board, const Move& move, bool isWhite) {
-        ChessBoard testBoard = board;
-        testBoard.moveToSlot(move.from, move.to, move.promotion);
+    // Copies the board, plays candidateMove, and sees if opponent can recapture on candidateMove.to
+    bool isPieceSafeAfterMove(const ChessBoard& currentBoard, const Move& candidateMove, bool isWhite) {
+        ChessBoard simulatedBoard = currentBoard;
+        simulatedBoard.moveToSlot(candidateMove.from, candidateMove.to, candidateMove.promotion);
 
-        ComputerPlayer opponent(!isWhite, 1);
-        for (const Move& response : opponent.generateMoves(testBoard)) {
-            std::string capturedSquare = response.to;
-            char respPiece = testBoard.getSlot(response.from);
+        ComputerPlayer opponentPlayer(!isWhite, 1);
+        for (const Move& replyMove : opponentPlayer.generateMoves(simulatedBoard)) {
+            std::string capturedSquare = replyMove.to;
+            char replyPiece = simulatedBoard.getSlot(replyMove.from);
 
-            if ((respPiece == 'P' || respPiece == 'p') &&
-                response.from[0] != response.to[0] &&
-                testBoard.getSlot(response.to) == '_') {
-                capturedSquare[1] = response.from[1];
+            // Handle en passant recapture square too
+            if ((replyPiece == 'P' || replyPiece == 'p') &&
+                replyMove.from[0] != replyMove.to[0] &&
+                simulatedBoard.getSlot(replyMove.to) == '_') {
+                capturedSquare[1] = replyMove.from[1];
             }
 
-            if (capturedSquare == move.to) {
+            if (capturedSquare == candidateMove.to) {
                 return false;
             }
         }
@@ -151,17 +168,18 @@ int ComputerPlayer::getPieceImportance(char piece) { // Changed the piece values
 
 bool ComputerPlayer::isSquareAttackedByEnemy(const ChessBoard& board, const std::string& square) const {
     bool enemyIsWhite = !isWhite;
-    for (char f : kFiles) {
-        for (char r : kRanks) {
-            std::string from{f, r};
-            if (from == square) {
+    // Scan all squares for any enemy piece that can legally land on square
+    for (char fileChar : boardFiles) {
+        for (char rankChar : boardRanks) {
+            std::string fromSquare{fileChar, rankChar};
+            if (fromSquare == square) {
                 continue;
             }
-            char attacker = board.getSlot(from);
-            if (!isEnemyPiece(attacker, isWhite)) {
+            char attackerPiece = board.getSlot(fromSquare);
+            if (!isEnemyPiece(attackerPiece, isWhite)) {
                 continue;
             }
-            if (board.isLegalMove(from, square, enemyIsWhite)) {
+            if (board.isLegalMove(fromSquare, square, enemyIsWhite)) {
                 return true;
             }
         }
@@ -169,99 +187,106 @@ bool ComputerPlayer::isSquareAttackedByEnemy(const ChessBoard& board, const std:
     return false;
 }
 
+// Loops over every (from, to) pair on the board to collect legal moves
 std::vector<Move> ComputerPlayer::generateMoves(const ChessBoard& board) const {
-    std::vector<Move> moves;
+    std::vector<Move> generatedMoves;
 
-    for (char fromFile : kFiles) {
-        for (char fromRank : kRanks) {
-            std::string from{fromFile, fromRank};
-            char piece = board.getSlot(from);
+    for (char fromFileChar : boardFiles) {
+        for (char fromRankChar : boardRanks) {
+            std::string fromSquare{fromFileChar, fromRankChar};
+            char pieceAtFrom = board.getSlot(fromSquare);
 
-            if (!isOwnPiece(piece, isWhite)) {
+            if (!isOwnPiece(pieceAtFrom, isWhite)) {
                 continue;
             }
 
-            for (char toFile : kFiles) {
-                for (char toRank : kRanks) {
-                    std::string to{toFile, toRank};
-                    if (from == to) {
+            for (char toFileChar : boardFiles) {
+                for (char toRankChar : boardRanks) {
+                    std::string toSquare{toFileChar, toRankChar};
+                    if (fromSquare == toSquare) {
                         continue;
                     }
 
-                    if (!board.isLegalMove(from, to, isWhite)) {
+                    if (!board.isLegalMove(fromSquare, toSquare, isWhite)) {
                         continue;
                     }
 
-                    if (isPromotionRank(piece, to, isWhite)) {
-                        for (char promo : kPromotionPieces) {
-                            moves.push_back(Move{from, to, formatPromotionChar(promo, isWhite)});
+                    // Expand pawn promotions into all 4 piece choices
+                    if (isPromotionSquare(pieceAtFrom, toSquare, isWhite)) {
+                        for (char promoChoice : promotionChoices) {
+                            generatedMoves.push_back(Move{
+                                fromSquare,
+                                toSquare,
+                                formatPromotionChar(promoChoice, isWhite)
+                            });
                         }
                     } else {
-                        moves.push_back(Move{from, to, '\0'});
+                        generatedMoves.push_back(Move{fromSquare, toSquare, '\0'});
                     }
                 }
             }
         }
     }
 
-    return moves;
+    return generatedMoves;
 }
 
 std::string ComputerPlayer::findThreat(const ChessBoard& board,
                                        const std::vector<Move>& legalMoves) const {
     int bestImportance = 0;
-    std::string mostThreatened;
+    std::string mostThreatenedSquare;
 
-    for (const Move& move : legalMoves) {
-        char piece = board.getSlot(move.from);
-        int importance = getPieceImportance(piece);
-        if (importance > bestImportance && isSquareAttackedByEnemy(board, move.from)) {
-            bestImportance = importance;
-            mostThreatened = move.from;
+    for (const Move& currentMove : legalMoves) {
+        char pieceAtFrom = board.getSlot(currentMove.from);
+        int pieceImportance = getPieceImportance(pieceAtFrom);
+        if (pieceImportance > bestImportance && isSquareAttackedByEnemy(board, currentMove.from)) {
+            bestImportance = pieceImportance;
+            mostThreatenedSquare = currentMove.from;
         }
     }
 
-    return mostThreatened;
+    return mostThreatenedSquare;
 }
 
 std::string ComputerPlayer::findTarget(const ChessBoard& board,
                                        const std::vector<Move>& legalMoves) const {
     int bestImportance = 0;
-    std::string bestTarget;
+    std::string bestTargetSquare;
 
-    for (const Move& move : legalMoves) {
-        char targetPiece = board.getSlot(move.to);
+    for (const Move& currentMove : legalMoves) {
+        char targetPiece = board.getSlot(currentMove.to);
         if (!isEnemyPiece(targetPiece, isWhite)) {
             continue;
         }
-        int importance = getPieceImportance(targetPiece);
-        if (importance > bestImportance) {
-            bestImportance = importance;
-            bestTarget = move.to;
+        int targetImportance = getPieceImportance(targetPiece);
+        if (targetImportance > bestImportance) {
+            bestImportance = targetImportance;
+            bestTargetSquare = currentMove.to;
         }
     }
 
-    return bestTarget;
+    return bestTargetSquare;
 }
 
-std::string ComputerPlayer::formatMove(const Move& move) const {
-    std::string formatted = move.from + " " + move.to;
-    if (move.promotion != '\0') {
-        formatted += ' ';
-        formatted += move.promotion;
+// Formats move as "e2 e4" or "e7 e8 Q"
+std::string ComputerPlayer::formatMove(const Move& moveToFormat) const {
+    std::string formattedMove = moveToFormat.from + " " + moveToFormat.to;
+    if (moveToFormat.promotion != '\0') {
+        formattedMove += ' ';
+        formattedMove += moveToFormat.promotion;
     }
-    return formatted;
+    return formattedMove;
 }
 
 std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
-    const std::vector<Move> legalMoves = generateMoves(board);
-    if (legalMoves.empty()) {
+    const std::vector<Move> allLegalMoves = generateMoves(board);
+    if (allLegalMoves.empty()) {
         return "";
     }
 
-    // Level 1: random legal move
+    // Level 1: totally random legal move
     if (level <= 1) {
-        return formatMove(pickRandomMove(legalMoves));
+        return formatMove(pickRandomMove(allLegalMoves));
     }
 
     // captureMoves and safeCaptureMoves have been replaced by attackingMoves and safeAttackingMoves
@@ -269,40 +294,43 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
     std::vector<Move> safeMoves, fairCaptureMoves, attackingMoves, safeAttackingMoves, rescueMoves;
     int bestRescueValue = 0;
 
-    for (const Move& move : legalMoves) {
-        bool capture = isCaptureMove(board, move, isWhite);
-        bool safe = (level >= 3) ? isPieceSafeAfterMove(board, move, isWhite) : true;
+    for (const Move& currentMove : allLegalMoves) {
+        bool isCapture = isCaptureMove(board, currentMove, isWhite);
+        // Only bother running the safety simulation for level 3+
+        bool isSafe = (level >= 3) ? isPieceSafeAfterMove(board, currentMove, isWhite) : true;
 
         ChessBoard testBoard = board;
-        testBoard.moveToSlot(move.from, move.to, move.promotion);
+        testBoard.moveToSlot(currentMove.from, currentMove.to, currentMove.promotion);
         bool check = testBoard.kingInCheck(!isWhite);
 
-        if (capture || check) {
-            attackingMoves.push_back(move);
-            if (safe) {
-                safeAttackingMoves.push_back(move);
+        if (isCapture || check) {
+            attackingMoves.push_back(currentMove);
+            if (isSafe) {
+                safeAttackingMoves.push_back(currentMove);
             }
         }
 
-        if (capture) {
-            char movingPiece = (move.promotion != '\0') ? move.promotion : board.getSlot(move.from);
-            char capturedPiece = getCapturedPieceChar(board, move, isWhite);
+        if (isCapture) {
+            char movingPiece = (currentMove.promotion != '\0')
+                ? currentMove.promotion
+                : board.getSlot(currentMove.from);
+            char capturedPiece = getCapturedPieceChar(board, currentMove, isWhite);
             int movingValue = getPieceImportance(movingPiece);
             int capturedValue = getPieceImportance(capturedPiece);
 
-            // Fair capture: value of captured piece is at least value of moving piece (and safe when checking level 4)
-            if (capturedValue >= movingValue && safe) {
-                fairCaptureMoves.push_back(move);
+            // Fair/winning trade and safe on recapture
+            if (capturedValue >= movingValue && isSafe) {
+                fairCaptureMoves.push_back(currentMove);
             }
         }
 
-        if (level >= 3 && safe) {
-            safeMoves.push_back(move);
+        if (level >= 3 && isSafe) {
+            safeMoves.push_back(currentMove);
         }
 
         // Prioritize saving the most valuable threatened piece
-        if (level >= 3 && safe && isSquareAttackedByEnemy(board, move.from)) {
-            int rescueValue = getPieceImportance(board.getSlot(move.from));
+        if (level >= 3 && isSafe && isSquareAttackedByEnemy(board, currentMove.from)) {
+            int rescueValue = getPieceImportance(board.getSlot(currentMove.from));
 
             if (rescueValue > bestRescueValue) {
                 rescueMoves.clear();
@@ -310,7 +338,7 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
             }
 
             if (rescueValue == bestRescueValue) {
-                rescueMoves.push_back(move);
+                rescueMoves.push_back(currentMove);
             }
         }
     }
@@ -320,7 +348,7 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         if (!attackingMoves.empty()) {
             return formatMove(pickRandomMove(attackingMoves));
         }
-        return formatMove(pickRandomMove(legalMoves));
+        return formatMove(pickRandomMove(allLegalMoves));
     }
 
     // Level 3: Prefers avoiding capture or captures or checks
@@ -337,7 +365,7 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
         if (!attackingMoves.empty()) {
             return formatMove(pickRandomMove(attackingMoves));
         }
-        return formatMove(pickRandomMove(legalMoves));
+        return formatMove(pickRandomMove(allLegalMoves));
     }
 
     // Level 4+: Prefers fair captures, then safe captures/checks, then safe moves, then any capture or check
@@ -353,5 +381,5 @@ std::string ComputerPlayer::sendMove(const ChessBoard& board) const {
     if (!attackingMoves.empty()) {
         return formatMove(pickRandomMove(attackingMoves));
     }
-    return formatMove(pickRandomMove(legalMoves));
+    return formatMove(pickRandomMove(allLegalMoves));
 }
