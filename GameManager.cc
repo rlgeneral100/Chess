@@ -125,16 +125,22 @@ void GameManager::executeTurnMove(const std::string& moveFrom, const std::string
 	}
 }
 
+// Queries the active computer player for a move, parses the returned move string, and executes it
 void GameManager::processComputerTurns() {
+	// Grab whoever's turn it is and make sure they're actually an AI
 	Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
 	if (currentPlayer == nullptr || !currentPlayer->isComputer()) {
 		return;
 	}
+
+	// Ask the AI to pick a move on the current board (empty string means no legal moves left)
 	auto* cpu = static_cast<ComputerPlayer*>(currentPlayer);
 	std::string moveStr = cpu->sendMove(board);
 	if (moveStr.empty()) {
 		return;
 	}
+
+	// Parse the move string ("from to" and optional promotion piece like "Q")
 	std::istringstream moveStream(moveStr);
 	std::string from, to, promoStr;
 	if (!(moveStream >> from >> to)) {
@@ -144,6 +150,8 @@ void GameManager::processComputerTurns() {
 	if (moveStream >> promoStr && !promoStr.empty()) {
 		promotion = promoStr[0];
 	}
+
+	// Apply the move to the board, flip turns, and check for check/checkmate/stalemate
 	executeTurnMove(from, to, promotion);
 }
 
@@ -315,7 +323,6 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 			}
 		}
 		
-		// ====================================================================================================
 		// Reject extra arguments after the piece name
 		std::string extra;
 		if (input >> extra) {
@@ -387,17 +394,17 @@ void GameManager::runGame() {
 		std::string s; // This will hold one word at a time
 		
 		if (!(input >> s)) {
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // If somehow read fails
 		}
 		
 		if (setupOn) {
 			setupManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue; // We skip the rest if on setup mode
 		} else if (gameOn) {
 			gameOnManager(s, input);
-			printPrompt(); // COMMENT OUT this line if you hate the CLI
+			printPrompt();
 			continue;
 		}
 
@@ -421,7 +428,7 @@ void GameManager::runGame() {
 			std::cout << "setup, game, or score are valid commands\n";
 		}
 
-		printPrompt(); // COMMENT OUT this line if you hate the CLI
+		printPrompt();
 	}
 
 	// This prints when program ends
