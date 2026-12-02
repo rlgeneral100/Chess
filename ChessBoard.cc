@@ -740,7 +740,7 @@ bool ChessBoard::hasLegalMoves(bool isWhite) const {
     return false;
 }
 
-bool ChessBoard::isValidSetup() const {
+bool ChessBoard::isValidSetup() {
 	int whiteKings = 0;
 	int blackKings = 0;
 	Coordinate whiteKingPos{-1, -1};
