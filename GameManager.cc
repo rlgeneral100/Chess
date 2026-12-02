@@ -298,12 +298,14 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 		std::string extra;
 		if (input >> extra) {
 			invalidInput();
+			std::cout << "Extra arguments\n";
 			return;
 		}
 
 		executeTurnMove(moveFrom, moveTo, promotion);
 	} else {
 		invalidInput();
+		std::cout << "Resign or move\n";
 	}
 }
 
@@ -380,9 +382,11 @@ void GameManager::runGame() {
 				std::cout << board;
 			} else {
 				invalidInput();
+				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
 			}
 		} else {
 			invalidInput(); // This is a function so that it is easier to change the invalid message
+			std::cout << "Setup or game are valid commands\n";
 		}
 
 		printPrompt(); // COMMENT OUT this line if you hate the CLI
