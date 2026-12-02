@@ -15,7 +15,6 @@ struct Move {
 
 class Player {
 protected:
-    inline static constexpr std::string_view pieceValue = "KQRNBP";
     bool isWhite;
     int pieceRemaining;
 

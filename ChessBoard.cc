@@ -685,12 +685,12 @@ bool ChessBoard::isValidSetup() {
 	// Temporarily mirror setupGrid onto grid so existing inCheck() logic can evaluate it
 	char savedGrid[8][8];
 	copyGrid(grid, savedGrid);
-	copyGrid(setupGrid, const_cast<char (&)[8][8]>(grid));
+	copyGrid(savedGrid, grid); // isValidSetup is no longer const anymore so grid can be used directly
 
 	bool whiteInCheck = inCheck(whiteKingPos, whiteKingPos, 'K');
 	bool blackInCheck = inCheck(blackKingPos, blackKingPos, 'k');
 
-	copyGrid(savedGrid, const_cast<char (&)[8][8]>(grid));
+	copyGrid(savedGrid, grid);
 
 	return !whiteInCheck && !blackInCheck;
 }
