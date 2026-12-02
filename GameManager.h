@@ -1,14 +1,6 @@
 #ifndef GAMEMANAGER_H
 #define GAMEMANAGER_H
 
-// Compile lines for Windows
-// g++ -std=c++20 -Wall -Wextra ChessBoard.cc GameManager.cc Player.cc -o chess.exe
-// .\chess.exe
-
-// Compile lines for Linux/Unix
-// g++ -std=c++20 -Wall -Wextra ChessBoard.cc GameManager.cc Player.cc -o chess
-// ./chess
-
 #include <iostream>
 #include <sstream>
 #include <string>
