@@ -241,6 +241,25 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 	if (s == "resign") {
 		resignManager();
 		return;
+	} else if (s == "undo") {
+		// Reject unexpected extra tokens after "undo"
+		std::string extra;
+		if (input >> extra) {
+			invalidInput();
+			std::cout << "Extra arguments\n";
+			return;
+		}
+
+		// Revert the board state and restore turn / active-game status
+		if (board.undoMove()) {
+			whiteTurn = !whiteTurn;
+			gameOn = true; // Re-enable play if undoing from a checkmate/stalemate end state
+			std::cout << board;
+		} else {
+			invalidInput();
+			std::cout << "Nothing to undo\n";
+		}
+		return;
 	} else if (s == "move") {
 		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
 		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
@@ -320,6 +339,7 @@ void GameManager::resignManager() {
 	}
 	gameOn = false;
 	board.resetBoard();
+	board.clearHistory()
 }
 
 // This function is responsible for printing when there are invalid inputs
@@ -379,6 +399,7 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
+				board.clearHistory()
 				std::cout << board;
 			} else {
 				invalidInput();
