@@ -225,7 +225,7 @@ bool ChessBoard::undoMove() {
 	UndoInfo undo = history.back();
 	history.pop_back();
 
-	// Put the original piece back on its starting square (reverts promotion automatically)
+	// Put the original piece back on its starting square (reverts promotion)
 	grid[undo.from.row][undo.from.col] = undo.movedPiece;
 
 	// Restore captured piece to its actual pre-move square
