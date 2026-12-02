@@ -92,7 +92,7 @@ std::unique_ptr<Player> GameManager::createPlayer(const std::string& spec, bool 
 
 void GameManager::executeTurnMove(const std::string& moveFrom, const std::string& moveTo, char promotion) {
 	board.moveToSlot(moveFrom, moveTo, promotion);
-	std::cout << '\n' << board << '\n';
+	std::cout << board;
 	whiteTurn = !whiteTurn;
 	bool check = board.kingInCheck(whiteTurn);
 	bool legalMoves = board.hasLegalMoves(whiteTurn);
@@ -252,6 +252,25 @@ void GameManager::gameOnManager(const std::string& s, std::istringstream& input)
 	if (s == "resign") {
 		resignManager();
 		return;
+	} else if (s == "undo") {
+		// Reject unexpected extra tokens after "undo"
+		std::string extra;
+		if (input >> extra) {
+			invalidInput();
+			std::cout << "Extra arguments\n";
+			return;
+		}
+
+		// Revert the board state and restore turn / active-game status
+		if (board.undoMove()) {
+			whiteTurn = !whiteTurn;
+			gameOn = true; // Re-enable play if undoing from a checkmate/stalemate end state
+			std::cout << board;
+		} else {
+			invalidInput();
+			std::cout << "Nothing to undo\n";
+		}
+		return;
 	} else if (s == "move") {
 		Player* currentPlayer = whiteTurn ? whitePlayer.get() : blackPlayer.get();
 		if (currentPlayer != nullptr && currentPlayer->isComputer()) {
@@ -361,7 +380,7 @@ void GameManager::printPrompt() const {
 // Loops as long as game is running
 void GameManager::runGame() {
 	std::string gameInput;
-	printPrompt();
+	printPrompt(); // COMMENT OUT this line if you hate the CLI
 
 	while (true) {
 		if (!std::getline(std::cin, gameInput)) {
@@ -397,14 +416,7 @@ void GameManager::runGame() {
 				whiteTurn = startingWhite;
 				board.resetBoard();
 				board.clearHistory();
-				std::cout << '\n' << board << '\n';
-				// Make sure the game doesn't start in a stalemate if there is a custom position
-				if (!board.hasLegalMoves(whiteTurn)) {
-					std::cout << "Stalemate!\n";
-					whiteScore += 0.5;
-					blackScore += 0.5;
-					gameOn = false;
-				}
+				std::cout << board;
 			} else {
 				invalidInput();
 				std::cout << "2 players, human or computer[1-4] for each choice. E.g. game human computer2\n";
