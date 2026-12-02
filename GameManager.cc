@@ -339,7 +339,7 @@ void GameManager::resignManager() {
 	}
 	gameOn = false;
 	board.resetBoard();
-	board.clearHistory()
+	board.clearHistory();
 }
 
 // This function is responsible for printing when there are invalid inputs
@@ -399,7 +399,7 @@ void GameManager::runGame() {
 				gameOn = true;
 				whiteTurn = startingWhite;
 				board.resetBoard();
-				board.clearHistory()
+				board.clearHistory();
 				std::cout << board;
 			} else {
 				invalidInput();
